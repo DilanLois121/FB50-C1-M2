@@ -4,9 +4,25 @@ from datetime import timezone as datetime_timezone
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.utils import timezone
+from django.views.decorators.http import require_POST, require_http_methods
+
 from pymongo.errors import PyMongoError
 
+from common.mongo import db
+from common.nucleo_client import (
+    obtener_sedes,
+    obtener_especies,
+    iniciar_sesion_nucleo,
+    validar_sesion_nucleo,
+)
+
+from inscripciones.services import (
+    cambiar_estado_inscripcion,
+    ErrorInscripciones,
+)
+
 from .forms import OperativoForm
+
 from .services import (
     CuposReservadosError,
     actualizar_operativo,
@@ -15,16 +31,6 @@ from .services import (
     obtener_operativo,
 )
 
-from common.nucleo_client import obtener_sedes, obtener_especies, iniciar_sesion_nucleo, validar_sesion_nucleo
-
-from django.views.decorators.http import require_POST
-
-from common.mongo import db
-from inscripciones.services import (
-    cambiar_estado_inscripcion,
-    ErrorInscripciones,
-)
-from django.views.decorators.http import require_http_methods
 
 def iniciar_sesion(request):
 
@@ -47,7 +53,10 @@ def iniciar_sesion(request):
                     usuario = validar_sesion_nucleo(token)
 
                     if usuario is None:
-                        messages.error(request, "No fue posible validar la sesión.")
+                        messages.error(
+                            request,
+                            "No fue posible validar la sesión."
+                        )
 
                     elif not isinstance(usuario, dict) or (
                         not isinstance(usuario.get("rut"), str)
@@ -61,6 +70,7 @@ def iniciar_sesion(request):
                     else:
                         rut_usuario = usuario["rut"].strip()
                         perfil = usuario["perfil"].strip().lower()
+
                         perfiles_permitidos = {
                             "funcionario",
                             "jefatura",
@@ -74,6 +84,7 @@ def iniciar_sesion(request):
                                 request,
                                 "No tiene permisos para acceder a esta sección."
                             )
+
                         else:
                             request.session.cycle_key()
                             request.session["token_nucleo"] = token
@@ -82,8 +93,10 @@ def iniciar_sesion(request):
 
                             if perfil in {"vecino", "comunitario"}:
                                 return redirect("mis_inscripciones")
+
                             if perfil == "veterinario":
                                 return redirect("pagina_veterinario")
+
                             return redirect("crear_operativo")
 
             except (RuntimeError, ValueError):
@@ -94,6 +107,7 @@ def iniciar_sesion(request):
 
     return render(request, "operativos/login.html")
 
+
 @require_POST
 def cerrar_sesion(request):
 
@@ -102,9 +116,7 @@ def cerrar_sesion(request):
     return redirect("iniciar_sesion")
 
 
-
 def crear_operativo(request):
-
 
     token = request.session.get("token_nucleo")
 
@@ -136,7 +148,6 @@ def crear_operativo(request):
             "No tiene permisos para crear operativos."
         )
         return redirect("iniciar_sesion")
-
 
     error = None
 
@@ -194,7 +205,9 @@ def crear_operativo(request):
                 guardar_operativo(datos_operativo)
 
             except (RuntimeError, PyMongoError):
-                error = "No fue posible guardar el operativo. Intente nuevamente."
+                error = (
+                    "No fue posible guardar el operativo. Intente nuevamente."
+                )
 
             else:
                 messages.success(
@@ -218,15 +231,13 @@ def crear_operativo(request):
             "error": error
         }
     )
-<<<<<<< HEAD
+
+
+# Gestionar inscripciones pendientes de confirmación
+
 @require_http_methods(["GET", "POST"])
 def gestionar_inscripciones(request):
 
-=======
-
-
-def listar_operativos_pagina(request):
->>>>>>> b5c57a871f3a7753db41ba06abb35a6b7969cddf
     token = request.session.get("token_nucleo")
 
     if not token:
@@ -234,9 +245,12 @@ def listar_operativos_pagina(request):
 
     try:
         usuario = validar_sesion_nucleo(token)
-<<<<<<< HEAD
+
     except RuntimeError:
-        messages.error(request, "No fue posible validar la sesión.")
+        messages.error(
+            request,
+            "No fue posible validar la sesión."
+        )
         return redirect("iniciar_sesion")
 
     if not usuario:
@@ -246,14 +260,21 @@ def listar_operativos_pagina(request):
     perfil = usuario.get("perfil", "").strip().lower()
 
     if perfil != "funcionario":
-        messages.error(request, "No tienes permiso para acceder.")
+        messages.error(
+            request,
+            "No tienes permiso para acceder."
+        )
         return redirect("iniciar_sesion")
 
     if db is None:
-        messages.error(request, "No hay conexión con MongoDB.")
+        messages.error(
+            request,
+            "No hay conexión con MongoDB."
+        )
         return redirect("crear_operativo")
 
     if request.method == "POST":
+
         inscripcion_id = request.POST.get("inscripcion_id", "")
 
         try:
@@ -284,6 +305,7 @@ def listar_operativos_pagina(request):
     inscripciones = []
 
     for documento in db["inscripciones"].find({"estado": "solicitada"}):
+
         operativo = db["operativos"].find_one({
             "_id": documento.get("operativoId")
         })
@@ -304,7 +326,19 @@ def listar_operativos_pagina(request):
         "operativos/gestionar_inscripciones.html",
         {"inscripciones": inscripciones}
     )
-=======
+
+
+# Listar operativos con paginación
+
+def listar_operativos_pagina(request):
+
+    token = request.session.get("token_nucleo")
+
+    if not token:
+        return redirect("iniciar_sesion")
+
+    try:
+        usuario = validar_sesion_nucleo(token)
 
     except (RuntimeError, ValueError):
         messages.error(
@@ -322,6 +356,7 @@ def listar_operativos_pagina(request):
         return redirect("iniciar_sesion")
 
     perfil = str(usuario.get("perfil", "")).strip().lower()
+
     if perfil not in ("funcionario", "jefatura"):
         messages.error(
             request,
@@ -331,19 +366,26 @@ def listar_operativos_pagina(request):
 
     try:
         page = int(request.GET.get("page", "1"))
+
         if page < 1:
             raise ValueError
+
     except ValueError:
-        messages.error(request, "El número de página no es válido.")
+        messages.error(
+            request,
+            "El número de página no es válido."
+        )
         return redirect("listar_operativos")
 
     try:
         total, documentos = listar_operativos(page=page)
+
     except (RuntimeError, PyMongoError):
         messages.error(
             request,
             "No fue posible consultar los operativos en la base de datos."
         )
+
         return render(
             request,
             "operativos/listar.html",
@@ -354,34 +396,48 @@ def listar_operativos_pagina(request):
         sedes = obtener_sedes()
         especies = obtener_especies()
         error_catalogos = None
+
     except (RuntimeError, ValueError):
         sedes = []
         especies = []
+
         error_catalogos = (
             "No fue posible consultar los catálogos del núcleo; "
             "se muestran los identificadores."
         )
 
-    sedes_por_id = {sede["id"]: sede["nombre"] for sede in sedes}
+    sedes_por_id = {
+        sede["id"]: sede["nombre"]
+        for sede in sedes
+    }
+
     especies_por_id = {
-        especie["id"]: especie["nombre"] for especie in especies
+        especie["id"]: especie["nombre"]
+        for especie in especies
     }
 
     operativos = []
+
     for documento in documentos:
+
         operativo = documento.copy()
         operativo["id"] = str(documento["_id"])
+
         fecha_hora = documento.get("fechaHora")
+
         if fecha_hora is not None and timezone.is_naive(fecha_hora):
             fecha_hora = timezone.make_aware(
                 fecha_hora,
                 datetime_timezone.utc
             )
+
         operativo["fechaHora"] = fecha_hora
+
         operativo["sedeNombre"] = sedes_por_id.get(
             documento.get("sedeId"),
             documento.get("sedeId", "Sin sede")
         )
+
         operativo["cupos"] = [
             {
                 "nombre": especies_por_id.get(
@@ -393,6 +449,7 @@ def listar_operativos_pagina(request):
             }
             for cupo in documento.get("cuposPorEspecie", [])
         ]
+
         operativos.append(operativo)
 
     limit = 20
@@ -413,7 +470,10 @@ def listar_operativos_pagina(request):
     )
 
 
+# Editar operativos
+
 def editar_operativo(request, id_operativo):
+
     token = request.session.get("token_nucleo")
 
     if not token:
@@ -421,6 +481,7 @@ def editar_operativo(request, id_operativo):
 
     try:
         usuario = validar_sesion_nucleo(token)
+
     except (RuntimeError, ValueError):
         messages.error(
             request,
@@ -437,6 +498,7 @@ def editar_operativo(request, id_operativo):
         return redirect("iniciar_sesion")
 
     perfil = str(usuario.get("perfil", "")).strip().lower()
+
     if perfil not in ("funcionario", "jefatura"):
         messages.error(
             request,
@@ -446,9 +508,14 @@ def editar_operativo(request, id_operativo):
 
     try:
         operativo = obtener_operativo(id_operativo)
+
     except ValueError:
-        messages.error(request, "El identificador del operativo no es válido.")
+        messages.error(
+            request,
+            "El identificador del operativo no es válido."
+        )
         return redirect("listar_operativos")
+
     except (RuntimeError, PyMongoError):
         messages.error(
             request,
@@ -457,12 +524,16 @@ def editar_operativo(request, id_operativo):
         return redirect("listar_operativos")
 
     if operativo is None:
-        messages.error(request, "No se encontró el operativo solicitado.")
+        messages.error(
+            request,
+            "No se encontró el operativo solicitado."
+        )
         return redirect("listar_operativos")
 
     try:
         sedes = obtener_sedes()
         especies = obtener_especies()
+
     except (RuntimeError, ValueError):
         messages.error(
             request,
@@ -471,16 +542,19 @@ def editar_operativo(request, id_operativo):
         return redirect("listar_operativos")
 
     fecha_hora = operativo["fechaHora"]
+
     if timezone.is_naive(fecha_hora):
         fecha_hora = timezone.make_aware(
             fecha_hora,
             datetime_timezone.utc
         )
+
     valores_iniciales = {
         "tipo_operativo": operativo["tipoOperativo"],
         "fecha_hora": timezone.localtime(fecha_hora),
         "sede_id": operativo["sedeId"],
     }
+
     valores_iniciales.update({
         f"cupos_{cupo['especieId']}": cupo["total"]
         for cupo in operativo.get("cuposPorEspecie", [])
@@ -492,10 +566,13 @@ def editar_operativo(request, id_operativo):
         sedes=sedes,
         especies=especies,
     )
+
     error = None
 
     if request.method == "POST" and formulario.is_valid():
+
         fecha_hora_actualizada = formulario.cleaned_data["fecha_hora"]
+
         if timezone.is_naive(fecha_hora_actualizada):
             fecha_hora_actualizada = timezone.make_aware(
                 fecha_hora_actualizada,
@@ -524,19 +601,26 @@ def editar_operativo(request, id_operativo):
                 id_operativo,
                 datos_actualizados
             )
+
         except CuposReservadosError:
             error = (
                 "No se pueden reducir ni eliminar cupos que ya están "
                 "reservados."
             )
+
         except (RuntimeError, PyMongoError):
             error = (
                 "No fue posible actualizar el operativo. Intente nuevamente."
             )
+
         else:
             if actualizado:
-                messages.success(request, "Operativo actualizado correctamente.")
+                messages.success(
+                    request,
+                    "Operativo actualizado correctamente."
+                )
                 return redirect("listar_operativos")
+
             error = "No se encontró el operativo solicitado."
 
     return render(
@@ -548,4 +632,3 @@ def editar_operativo(request, id_operativo):
             "id_operativo": id_operativo,
         }
     )
->>>>>>> b5c57a871f3a7753db41ba06abb35a6b7969cddf
