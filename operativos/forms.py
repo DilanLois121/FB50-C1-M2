@@ -1,4 +1,7 @@
 from django import forms
+from django.utils import timezone
+
+from .validators import validar_fecha_hora_futura
 
 class OperativoForm(forms.Form):
 
@@ -25,6 +28,9 @@ class OperativoForm(forms.Form):
     )
     def __init__(self, *args, sedes=None, especies=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["fecha_hora"].widget.attrs["min"] = (
+            timezone.localtime().strftime("%Y-%m-%dT%H:%M")
+        )
 
         opciones_sedes = [
             (sede["id"], sede["nombre"])
@@ -41,3 +47,8 @@ class OperativoForm(forms.Form):
                 min_value=0,
                 initial=0
             )
+
+    def clean_fecha_hora(self):
+        fecha_hora = self.cleaned_data["fecha_hora"]
+        validar_fecha_hora_futura(fecha_hora)
+        return fecha_hora

@@ -1,9 +1,13 @@
-from datetime import datetime, timezone as datetime_timezone
+import json
+from datetime import datetime, timedelta, timezone as datetime_timezone
 from unittest.mock import patch
 
 from bson import ObjectId
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
+
+from .forms import OperativoForm
 
 
 class LoginPageTests(TestCase):
@@ -190,12 +194,13 @@ class OperativoEditPageTests(TestCase):
                 }
             ],
         }
+        fecha_futura = timezone.localtime() + timedelta(days=30)
 
         respuesta = self.client.post(
             reverse("editar_operativo", args=[self.operativo_id]),
             {
                 "tipo_operativo": "chipeo",
-                "fecha_hora": "2026-02-10T10:30",
+                "fecha_hora": fecha_futura.strftime("%Y-%m-%dT%H:%M"),
                 "sede_id": "sede-1",
                 "cupos_perro": "15",
             },
@@ -215,3 +220,81 @@ class OperativoEditPageTests(TestCase):
             datos_actualizados["fechaHora"].utcoffset().total_seconds(),
             0,
         )
+
+
+class OperativoDateValidationTests(TestCase):
+    def test_formulario_rechaza_fecha_del_ano_uno(self):
+        formulario = OperativoForm(
+            {
+                "tipo_operativo": "esterilizacion",
+                "fecha_hora": "0001-01-01T00:00",
+                "sede_id": "sede-1",
+                "cupos_perro": "5",
+            },
+            sedes=[{"id": "sede-1", "nombre": "Sede Central"}],
+            especies=[{"id": "perro", "nombre": "Perro"}],
+        )
+
+        self.assertFalse(formulario.is_valid())
+        self.assertIn(
+            "La fecha y hora del operativo debe ser futura.",
+            formulario.errors["fecha_hora"],
+        )
+
+    def test_api_rechaza_fecha_del_ano_uno_al_crear(self):
+        with (
+            patch(
+                "operativos.api_views.validar_sesion_nucleo",
+                return_value={"perfil": "funcionario"},
+            ),
+            patch("operativos.api_views.guardar_operativo") as guardar,
+        ):
+            respuesta = self.client.post(
+                reverse("api_crear_operativo"),
+                data=json.dumps({
+                    "tipoOperativo": "esterilizacion",
+                    "fechaHora": "0001-01-01T00:00:00Z",
+                    "sedeId": "sede-1",
+                    "cuposPorEspecie": [
+                        {"especieId": "perro", "total": 5}
+                    ],
+                }),
+                content_type="application/json",
+                HTTP_AUTHORIZATION="Bearer token-prueba",
+            )
+
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(
+            respuesta.json()["error"]["codigo"],
+            "FECHA_INVALIDA",
+        )
+        guardar.assert_not_called()
+
+    def test_api_rechaza_fecha_del_ano_uno_al_actualizar(self):
+        with (
+            patch(
+                "operativos.api_views.validar_sesion_nucleo",
+                return_value={"perfil": "funcionario"},
+            ),
+            patch(
+                "operativos.api_views.actualizar_operativo"
+            ) as actualizar,
+        ):
+            respuesta = self.client.patch(
+                reverse(
+                    "api_actualizar_operativo",
+                    args=["65a000000000000000000003"],
+                ),
+                data=json.dumps({
+                    "fechaHora": "0001-01-01T00:00:00Z",
+                }),
+                content_type="application/json",
+                HTTP_AUTHORIZATION="Bearer token-prueba",
+            )
+
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(
+            respuesta.json()["error"]["codigo"],
+            "FECHA_INVALIDA",
+        )
+        actualizar.assert_not_called()

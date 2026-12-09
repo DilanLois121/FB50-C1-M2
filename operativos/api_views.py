@@ -1,10 +1,12 @@
 import json
 from datetime import datetime, timezone as datetime_timezone
 from pymongo.errors import PyMongoError
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from common.nucleo_client import (validar_sesion_nucleo, obtener_sedes, obtener_especies)
 from .services import guardar_operativo, listar_operativos, actualizar_operativo, CuposReservadosError
+from .validators import validar_fecha_hora_futura
 
 
 
@@ -127,6 +129,15 @@ def crear_operativo_api(request):
         return respuesta_error(
             "FECHA_INVALIDA",
             "La fecha debe tener formato ISO 8601 e incluir zona horaria.",
+            400
+        )
+
+    try:
+        validar_fecha_hora_futura(fecha)
+    except ValidationError:
+        return respuesta_error(
+            "FECHA_INVALIDA",
+            "La fecha y hora del operativo debe ser futura.",
             400
         )
 
@@ -468,6 +479,15 @@ def actualizar_operativo_api(request, id_operativo):
             return respuesta_error(
                 "FECHA_INVALIDA",
                 "La fecha debe incluir zona horaria y formato ISO 8601.",
+                400
+            )
+
+        try:
+            validar_fecha_hora_futura(cambios["fechaHora"])
+        except ValidationError:
+            return respuesta_error(
+                "FECHA_INVALIDA",
+                "La fecha y hora del operativo debe ser futura.",
                 400
             )
 
