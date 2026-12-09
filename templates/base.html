@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Operativos de esterilización y chipeo{% endblock %}</title>
+    <style>
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <strong>Operativos de esterilización y chipeo</strong>
+            <form method="post" action="{% url 'cerrar_sesion' %}">
+                {% csrf_token %}
+                <button class="secondary-button" type="submit">Cerrar sesión</button>
+            </form>
+        </div>
+    </header>
+
+    <main {% block main_attributes %}{% endblock %}>
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>
