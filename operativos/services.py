@@ -36,6 +36,20 @@ def listar_operativos(page=1, limit=20):
     return total, documentos
 
 
+def obtener_operativo(id_operativo):
+    if db is None:
+        raise RuntimeError(
+            "La conexión con MongoDB no está configurada."
+        )
+
+    try:
+        object_id = ObjectId(id_operativo)
+    except (InvalidId, TypeError):
+        raise ValueError("Identificador inválido.")
+
+    return db["operativos"].find_one({"_id": object_id})
+
+
 
 def actualizar_operativo(id_operativo, datos):
 

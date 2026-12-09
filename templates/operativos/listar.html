@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operativos registrados</title>
+</head>
+<body>
+    <form method="post" action="{% url 'cerrar_sesion' %}">
+        {% csrf_token %}
+        <button type="submit">Cerrar sesión</button>
+    </form>
+
+    <h1>Operativos registrados</h1>
+    <p><a href="{% url 'crear_operativo' %}">Registrar un operativo</a></p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    {% if error %}
+        <p role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if error_catalogos %}
+        <p role="status">{{ error_catalogos }}</p>
+    {% endif %}
+
+    {% if operativos %}
+        <p>{{ total }} operativo(s) en total.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Tipo</th>
+                    <th>Fecha y hora</th>
+                    <th>Sede</th>
+                    <th>Cupos por especie</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for operativo in operativos %}
+                    <tr>
+                        <td>{{ operativo.tipoOperativo|title }}</td>
+                        <td>{{ operativo.fechaHora|date:"d/m/Y H:i" }}</td>
+                        <td>{{ operativo.sedeNombre }}</td>
+                        <td>
+                            <ul>
+                                {% for cupo in operativo.cupos %}
+                                    <li>
+                                        {{ cupo.nombre }}:
+                                        {{ cupo.disponibles }} disponibles de
+                                        {{ cupo.total }}
+                                    </li>
+                                {% empty %}
+                                    <li>Sin cupos registrados</li>
+                                {% endfor %}
+                            </ul>
+                        </td>
+                        <td>
+                            <a href="{% url 'editar_operativo' operativo.id %}">
+                                Actualizar
+                            </a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% elif not error %}
+        <p>No hay operativos registrados.</p>
+    {% endif %}
+
+    <nav aria-label="Paginación">
+        {% if pagina_anterior %}
+            <a href="?page={{ page|add:'-1' }}">Anterior</a>
+        {% endif %}
+        {% if total_paginas %}
+            <span>Página {{ page }} de {{ total_paginas }}</span>
+        {% endif %}
+        {% if pagina_siguiente %}
+            <a href="?page={{ page|add:'1' }}">Siguiente</a>
+        {% endif %}
+    </nav>
+</body>
+</html>

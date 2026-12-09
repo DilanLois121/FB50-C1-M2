@@ -34,6 +34,8 @@ Para ejecutar el proyecto localmente se necesita:
 
 ## Funcionalidades principales
 
+- Consulta paginada de operativos registrados en MongoDB Atlas.
+- Actualización de operativos existentes y sus cupos.
 - Creación y administración de operativos.
 - Inscripción de mascotas en operativos.
 - Gestión de solicitudes de inscripción.
