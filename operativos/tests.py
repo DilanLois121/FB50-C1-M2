@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from bson import ObjectId
 from django.test import TestCase
 from django.urls import reverse
 
@@ -69,3 +70,72 @@ class LoginPageTests(TestCase):
             self.client.session["perfil_usuario"],
             "funcionario",
         )
+
+
+class OperativosListPageTests(TestCase):
+    def setUp(self):
+        session = self.client.session
+        session["token_nucleo"] = "token-prueba"
+        session.save()
+
+    @patch(
+        "operativos.views.obtener_especies",
+        return_value=[{"id": "perro", "nombre": "Perro"}],
+    )
+    @patch(
+        "operativos.views.obtener_sedes",
+        return_value=[{"id": "sede-1", "nombre": "Sede Central"}],
+    )
+    @patch("operativos.views.listar_operativos")
+    @patch(
+        "operativos.views.validar_sesion_nucleo",
+        return_value={"perfil": "funcionario"},
+    )
+    def test_lista_consulta_mongo_y_muestra_datos_del_operativo(
+        self,
+        validar_sesion,
+        listar,
+        obtener_sedes,
+        obtener_especies,
+    ):
+        listar.return_value = (
+            1,
+            [
+                {
+                    "_id": ObjectId("65a000000000000000000001"),
+                    "tipoOperativo": "esterilizacion",
+                    "fechaHora": None,
+                    "sedeId": "sede-1",
+                    "cuposPorEspecie": [
+                        {
+                            "especieId": "perro",
+                            "total": 12,
+                            "disponibles": 8,
+                        }
+                    ],
+                }
+            ],
+        )
+
+        respuesta = self.client.get(reverse("listar_operativos"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        listar.assert_called_once_with(page=1)
+        self.assertContains(respuesta, "Sede Central")
+        self.assertContains(respuesta, "Perro")
+        self.assertContains(respuesta, "12")
+
+    @patch(
+        "operativos.views.validar_sesion_nucleo",
+        return_value={"perfil": "vecino"},
+    )
+    @patch("operativos.views.listar_operativos")
+    def test_usuario_sin_permisos_no_consulta_operativos(
+        self,
+        listar,
+        validar_sesion,
+    ):
+        respuesta = self.client.get(reverse("listar_operativos"))
+
+        self.assertRedirects(respuesta, reverse("iniciar_sesion"))
+        listar.assert_not_called()

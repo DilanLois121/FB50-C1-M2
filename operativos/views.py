@@ -7,7 +7,7 @@ from django.utils import timezone
 from pymongo.errors import PyMongoError
 
 from .forms import OperativoForm
-from .services import guardar_operativo
+from .services import guardar_operativo, listar_operativos
 
 from common.nucleo_client import obtener_sedes, obtener_especies, iniciar_sesion_nucleo, validar_sesion_nucleo
 
@@ -201,5 +201,114 @@ def crear_operativo(request):
         {
             "formulario": formulario,
             "error": error
+        }
+    )
+
+
+def listar_operativos_pagina(request):
+    token = request.session.get("token_nucleo")
+
+    if not token:
+        return redirect("iniciar_sesion")
+
+    try:
+        usuario = validar_sesion_nucleo(token)
+
+    except (RuntimeError, ValueError):
+        messages.error(
+            request,
+            "No fue posible validar la sesión. Intente nuevamente."
+        )
+        return redirect("iniciar_sesion")
+
+    if usuario is None:
+        request.session.flush()
+        messages.warning(
+            request,
+            "Su sesión ha expirado. Inicie sesión nuevamente."
+        )
+        return redirect("iniciar_sesion")
+
+    perfil = str(usuario.get("perfil", "")).strip().lower()
+    if perfil not in ("funcionario", "jefatura"):
+        messages.error(
+            request,
+            "No tiene permisos para consultar los operativos."
+        )
+        return redirect("iniciar_sesion")
+
+    try:
+        page = int(request.GET.get("page", "1"))
+        if page < 1:
+            raise ValueError
+    except ValueError:
+        messages.error(request, "El número de página no es válido.")
+        return redirect("listar_operativos")
+
+    try:
+        total, documentos = listar_operativos(page=page)
+    except (RuntimeError, PyMongoError):
+        messages.error(
+            request,
+            "No fue posible consultar los operativos en la base de datos."
+        )
+        return render(
+            request,
+            "operativos/listar.html",
+            {"error": "No fue posible cargar los operativos."}
+        )
+
+    try:
+        sedes = obtener_sedes()
+        especies = obtener_especies()
+        error_catalogos = None
+    except (RuntimeError, ValueError):
+        sedes = []
+        especies = []
+        error_catalogos = (
+            "No fue posible consultar los catálogos del núcleo; "
+            "se muestran los identificadores."
+        )
+
+    sedes_por_id = {sede["id"]: sede["nombre"] for sede in sedes}
+    especies_por_id = {
+        especie["id"]: especie["nombre"] for especie in especies
+    }
+
+    operativos = []
+    for documento in documentos:
+        operativo = documento.copy()
+        operativo["id"] = str(documento["_id"])
+        operativo["sedeNombre"] = sedes_por_id.get(
+            documento.get("sedeId"),
+            documento.get("sedeId", "Sin sede")
+        )
+        operativo["cupos"] = [
+            {
+                "nombre": especies_por_id.get(
+                    cupo.get("especieId"),
+                    cupo.get("especieId", "Especie desconocida")
+                ),
+                "total": cupo.get("total", 0),
+                "disponibles": cupo.get("disponibles", 0),
+            }
+            for cupo in documento.get("cuposPorEspecie", [])
+        ]
+        operativos.append(operativo)
+
+    limit = 20
+    total_paginas = (total + limit - 1) // limit
+
+    return render(
+        request,
+        "operativos/listar.html",
+        {
+            "operativos": operativos,
+            "page": page,
+            "total": total,
+            "total_paginas": total_paginas,
+            "pagina_anterior": page > 1,
+            "pagina_siguiente": page < total_paginas,
+            "error_catalogos": error_catalogos,
         }
     )

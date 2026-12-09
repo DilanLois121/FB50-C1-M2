@@ -15,6 +15,11 @@ urlpatterns = [
         name='mis_inscripciones',
     ),
     path('operativos/crear/', views.crear_operativo, name='crear_operativo'),
+    path(
+        'operativos/',
+        views.listar_operativos_pagina,
+        name='listar_operativos',
+    ),
     path('api/operativos', api_views.crear_operativo_api, name='api_crear_operativo'),
     path('api/operativos/', include('inscripciones.urls')),
     path('api/operativos/', include('atenciones.urls')),
