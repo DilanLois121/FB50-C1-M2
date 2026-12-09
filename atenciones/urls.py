@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .views import registrar_atencion_web
+
 from .views import (
     api_registrar_atencion,
     api_cerrar_operativo
@@ -37,4 +39,9 @@ urlpatterns = [
         api_obtener_cuidado,
         name="api_obtener_cuidado"
     ),
+    path(
+    "atenciones/<str:inscripcion_id>/registrar-web/",
+    registrar_atencion_web,
+    name="registrar_atencion_web",
+),
 ]

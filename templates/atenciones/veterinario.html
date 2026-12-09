@@ -1,0 +1,99 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel veterinario</title>
+</head>
+
+<body>
+
+    <form method="post" action="{% url 'cerrar_sesion' %}">
+        {% csrf_token %}
+        <button type="submit">Cerrar sesión</button>
+    </form>
+
+    <h1>Panel veterinario</h1>
+
+    <p>
+        Bienvenido, veterinario: {{ rut }}
+    </p>
+
+    <h2>Inscripciones pendientes de atención</h2>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    {% if inscripciones %}
+
+        <table border="1" cellpadding="8">
+            <thead>
+                <tr>
+                    <th>ID inscripción</th>
+                    <th>ID operativo</th>
+                    <th>ID animal</th>
+                    <th>RUT solicitante</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for inscripcion in inscripciones %}
+                    <tr>
+                        <td>{{ inscripcion.id }}</td>
+
+                        <td>{{ inscripcion.operativoId }}</td>
+
+                        <td>{{ inscripcion.animalId }}</td>
+
+                        <td>{{ inscripcion.rutSolicitante }}</td>
+
+                        <td>{{ inscripcion.estado }}</td>
+
+                        <td>
+                            <form
+                                method="post"
+                                action="{% url 'registrar_atencion_web' inscripcion.id %}"
+                            >
+                                {% csrf_token %}
+
+                                <label for="microchip-{{ inscripcion.id }}">
+                                    Microchip (solo para chipeo):
+                                </label>
+
+                                <br>
+
+                                <input
+                                    type="text"
+                                    id="microchip-{{ inscripcion.id }}"
+                                    name="microchip"
+                                    maxlength="15"
+                                    pattern="[0-9]{15}"
+                                    placeholder="15 dígitos"
+                                >
+
+                                <br><br>
+
+                                <button type="submit">
+                                    Registrar atención
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    {% else %}
+
+        <p>No hay inscripciones confirmadas para atender.</p>
+
+    {% endif %}
+
+</body>
+</html>

@@ -3,6 +3,7 @@ from django.urls import include, path
 from inscripciones import views as inscripciones_views
 from operativos import views
 from operativos import api_views
+from atenciones import views as atenciones_views
 
 
 urlpatterns = [
@@ -19,4 +20,10 @@ urlpatterns = [
     path('api/operativos/', include('inscripciones.urls')),
     path('api/operativos/', include('atenciones.urls')),
     path('api/operativos/<str:id_operativo>', api_views.actualizar_operativo_api, name='api_actualizar_operativo'),
+    path('veterinario/',atenciones_views.pagina_veterinario,name='pagina_veterinario'),
+    path(
+    "inscripciones/gestionar/",
+    views.gestionar_inscripciones,
+    name="gestionar_inscripciones",
+),
 ]

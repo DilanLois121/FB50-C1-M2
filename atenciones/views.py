@@ -1,5 +1,12 @@
 """Vistas API para el registro de atenciones veterinarias."""
 
+from django.shortcuts import render, redirect
+from django.views.decorators.http import require_GET
+from pymongo.errors import PyMongoError
+
+from common.mongo import db
+from common.nucleo_client import validar_sesion_nucleo
+
 import json
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse
@@ -8,6 +15,89 @@ from django.views.decorators.http import require_POST
 from inscripciones.auth import requiere_perfiles
 from .services import ErrorAtenciones, registrar_atencion, cerrar_operativo
 
+from django.shortcuts import redirect
+from django.contrib import messages
+from django.views.decorators.http import require_POST
+from common.nucleo_client import validar_sesion_nucleo
+
+@require_GET
+def pagina_veterinario(request):
+    token = request.session.get("token_nucleo")
+
+    if not token:
+        return redirect("iniciar_sesion")
+
+    try:
+        usuario = validar_sesion_nucleo(token)
+    except (RuntimeError, ValueError):
+        return render(
+            request,
+            "atenciones/veterinario.html",
+            {"error": "No fue posible validar la sesión.", "inscripciones": []}
+        )
+
+    if usuario is None:
+        request.session.flush()
+        return redirect("iniciar_sesion")
+
+    perfil = usuario.get("perfil", "").strip().lower()
+    rut = usuario.get("rut", "").strip()
+
+    if (
+        perfil != "veterinario"
+        or perfil != request.session.get("perfil_usuario")
+        or rut != request.session.get("rut_usuario")
+    ):
+        return render(
+            request,
+            "atenciones/veterinario.html",
+            {"error": "No tiene permisos para acceder.", "inscripciones": []}
+        )
+
+    try:
+        if db is None:
+            raise RuntimeError("MongoDB no está configurado.")
+
+        inscripciones = list(
+            db["inscripciones"].find(
+                {"estado": "confirmada"},
+                {
+                    "_id": 1,
+                    "operativoId": 1,
+                    "animalId": 1,
+                    "rutSolicitante": 1,
+                    "estado": 1,
+                }
+            )
+        )
+
+        for inscripcion in inscripciones:
+            inscripcion["id"] = str(inscripcion.pop("_id"))
+            inscripcion["operativoId"] = str(
+                inscripcion.get("operativoId", "")
+            )
+            inscripcion["animalId"] = str(
+                inscripcion.get("animalId", "")
+            )
+
+    except (PyMongoError, RuntimeError):
+        return render(
+            request,
+            "atenciones/veterinario.html",
+            {
+                "error": "No fue posible consultar las inscripciones.",
+                "inscripciones": []
+            }
+        )
+
+    return render(
+        request,
+        "atenciones/veterinario.html",
+        {
+            "inscripciones": inscripciones,
+            "rut_veterinario": rut,
+        }
+    )
 @csrf_exempt
 @require_POST
 @requiere_perfiles("veterinario")
@@ -105,3 +195,45 @@ def api_cerrar_operativo(request, operativo_id):
             },
             status=error.estado_http
         )
+@require_POST
+def registrar_atencion_web(request, inscripcion_id):
+    token = request.session.get("token_nucleo")
+
+    if not token:
+        return redirect("iniciar_sesion")
+
+    try:
+        usuario = validar_sesion_nucleo(token)
+    except Exception:
+        messages.error(request, "No se pudo validar tu sesión.")
+        return redirect("/veterinario/")
+
+    if not usuario:
+        request.session.flush()
+        return redirect("iniciar_sesion")
+
+    perfil = request.session.get("perfil_usuario", "").strip().lower()
+
+    if perfil != "veterinario":
+        messages.error(request, "Solo un veterinario puede registrar atenciones.")
+        return redirect("/veterinario/")
+
+    usuario["rut"] = usuario.get("rut") or request.session.get("rut_usuario")
+
+    try:
+        registrar_atencion(
+            inscripcion_id=inscripcion_id,
+            usuario=usuario,
+            perfil=perfil,
+            microchip=request.POST.get("microchip", "").strip() or None
+        )
+
+        messages.success(request, "Atención registrada correctamente.")
+
+    except ErrorAtenciones as error:
+        messages.error(request, error.mensaje)
+
+    except Exception:
+        messages.error(request, "Ocurrió un error al registrar la atención.")
+
+    return redirect("/veterinario/")

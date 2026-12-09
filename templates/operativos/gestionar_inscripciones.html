@@ -1,0 +1,74 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestionar inscripciones</title>
+</head>
+
+<body>
+
+    <form method="post" action="{% url 'cerrar_sesion' %}">
+        {% csrf_token %}
+        <button type="submit">Cerrar sesión</button>
+    </form>
+
+    <h1>Inscripciones pendientes de confirmación</h1>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    {% if inscripciones %}
+
+        <table border="1" cellpadding="8">
+            <thead>
+                <tr>
+                    <th>Animal</th>
+                    <th>RUT solicitante</th>
+                    <th>Operativo</th>
+                    <th>Tipo</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for inscripcion in inscripciones %}
+                    <tr>
+                        <td>{{ inscripcion.animal_id }}</td>
+                        <td>{{ inscripcion.rut }}</td>
+                        <td>{{ inscripcion.operativo_id }}</td>
+                        <td>{{ inscripcion.tipo_operativo }}</td>
+                        <td>
+                            <form method="post">
+                                {% csrf_token %}
+                                <input
+                                    type="hidden"
+                                    name="inscripcion_id"
+                                    value="{{ inscripcion.id }}"
+                                >
+                                <button type="submit">
+                                    Confirmar inscripción
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    {% else %}
+        <p>No hay inscripciones pendientes de confirmación.</p>
+    {% endif %}
+
+    <p>
+        <a href="{% url 'crear_operativo' %}">
+            Volver a operativos
+        </a>
+    </p>
+
+</body>
+</html>

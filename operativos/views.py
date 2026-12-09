@@ -13,6 +13,12 @@ from common.nucleo_client import obtener_sedes, obtener_especies, iniciar_sesion
 
 from django.views.decorators.http import require_POST
 
+from common.mongo import db
+from inscripciones.services import (
+    cambiar_estado_inscripcion,
+    ErrorInscripciones,
+)
+from django.views.decorators.http import require_http_methods
 
 def iniciar_sesion(request):
 
@@ -54,6 +60,7 @@ def iniciar_sesion(request):
                             "jefatura",
                             "vecino",
                             "comunitario",
+                            "veterinario",
                         }
 
                         if not rut_usuario or perfil not in perfiles_permitidos:
@@ -69,6 +76,8 @@ def iniciar_sesion(request):
 
                             if perfil in {"vecino", "comunitario"}:
                                 return redirect("mis_inscripciones")
+                            if perfil == "veterinario":
+                                return redirect("pagina_veterinario")
                             return redirect("crear_operativo")
 
             except (RuntimeError, ValueError):
@@ -202,4 +211,83 @@ def crear_operativo(request):
             "formulario": formulario,
             "error": error
         }
+    )
+@require_http_methods(["GET", "POST"])
+def gestionar_inscripciones(request):
+
+    token = request.session.get("token_nucleo")
+
+    if not token:
+        return redirect("iniciar_sesion")
+
+    try:
+        usuario = validar_sesion_nucleo(token)
+    except RuntimeError:
+        messages.error(request, "No fue posible validar la sesión.")
+        return redirect("iniciar_sesion")
+
+    if not usuario:
+        request.session.flush()
+        return redirect("iniciar_sesion")
+
+    perfil = usuario.get("perfil", "").strip().lower()
+
+    if perfil != "funcionario":
+        messages.error(request, "No tienes permiso para acceder.")
+        return redirect("iniciar_sesion")
+
+    if db is None:
+        messages.error(request, "No hay conexión con MongoDB.")
+        return redirect("crear_operativo")
+
+    if request.method == "POST":
+        inscripcion_id = request.POST.get("inscripcion_id", "")
+
+        try:
+            cambiar_estado_inscripcion(
+                inscripcion_id,
+                "confirmada",
+                usuario,
+                perfil,
+                token
+            )
+
+            messages.success(
+                request,
+                "Inscripción confirmada correctamente."
+            )
+
+        except ErrorInscripciones as error:
+            messages.error(request, error.mensaje)
+
+        except Exception:
+            messages.error(
+                request,
+                "Ocurrió un error al confirmar la inscripción."
+            )
+
+        return redirect("gestionar_inscripciones")
+
+    inscripciones = []
+
+    for documento in db["inscripciones"].find({"estado": "solicitada"}):
+        operativo = db["operativos"].find_one({
+            "_id": documento.get("operativoId")
+        })
+
+        inscripciones.append({
+            "id": str(documento["_id"]),
+            "animal_id": documento.get("animalId", "No disponible"),
+            "rut": documento.get("rutSolicitante", "No disponible"),
+            "operativo_id": str(documento.get("operativoId", "")),
+            "tipo_operativo": (
+                operativo.get("tipoOperativo", "No disponible")
+                if operativo else "No disponible"
+            ),
+        })
+
+    return render(
+        request,
+        "operativos/gestionar_inscripciones.html",
+        {"inscripciones": inscripciones}
     )
