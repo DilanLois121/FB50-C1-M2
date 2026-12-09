@@ -298,3 +298,124 @@ class OperativoDateValidationTests(TestCase):
             "FECHA_INVALIDA",
         )
         actualizar.assert_not_called()
+
+
+class OperativoCapacityValidationTests(TestCase):
+    def formulario(self, cupos_perro, cupos_gato):
+        fecha_futura = timezone.localtime() + timedelta(days=30)
+        return OperativoForm(
+            {
+                "tipo_operativo": "esterilizacion",
+                "fecha_hora": fecha_futura.strftime("%Y-%m-%dT%H:%M"),
+                "sede_id": "sede-1",
+                "cupos_perro": str(cupos_perro),
+                "cupos_gato": str(cupos_gato),
+            },
+            sedes=[{"id": "sede-1", "nombre": "Sede Central"}],
+            especies=[
+                {"id": "perro", "nombre": "Perro"},
+                {"id": "gato", "nombre": "Gato"},
+            ],
+        )
+
+    def test_formulario_rechaza_cero_cupos_para_todas_las_especies(self):
+        formulario = self.formulario(0, 0)
+
+        self.assertFalse(formulario.is_valid())
+        self.assertIn(
+            "Debe asignar al menos un cupo para alguna especie.",
+            formulario.errors["cupos_perro"],
+        )
+        self.assertNotIn("__all__", formulario.errors)
+
+    def test_formulario_permite_cero_cupos_para_una_especie(self):
+        formulario = self.formulario(5, 0)
+
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+
+    def test_api_rechaza_cero_cupos_para_todas_las_especies_al_crear(self):
+        fecha_futura = (
+            timezone.now() + timedelta(days=30)
+        ).isoformat()
+        with (
+            patch(
+                "operativos.api_views.validar_sesion_nucleo",
+                return_value={"perfil": "funcionario"},
+            ),
+            patch(
+                "operativos.api_views.obtener_sedes",
+                return_value=[{"id": "sede-1", "nombre": "Sede Central"}],
+            ),
+            patch(
+                "operativos.api_views.obtener_especies",
+                return_value=[
+                    {"id": "perro", "nombre": "Perro"},
+                    {"id": "gato", "nombre": "Gato"},
+                ],
+            ),
+            patch("operativos.api_views.guardar_operativo") as guardar,
+        ):
+            respuesta = self.client.post(
+                reverse("api_crear_operativo"),
+                data=json.dumps({
+                    "tipoOperativo": "esterilizacion",
+                    "fechaHora": fecha_futura,
+                    "sedeId": "sede-1",
+                    "cuposPorEspecie": [
+                        {"especieId": "perro", "total": 0},
+                        {"especieId": "gato", "total": 0},
+                    ],
+                }),
+                content_type="application/json",
+                HTTP_AUTHORIZATION="Bearer token-prueba",
+            )
+
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(
+            respuesta.json()["error"]["codigo"],
+            "CUPOS_INVALIDOS",
+        )
+        guardar.assert_not_called()
+
+    def test_api_rechaza_cero_cupos_para_todas_las_especies_al_actualizar(self):
+        with (
+            patch(
+                "operativos.api_views.validar_sesion_nucleo",
+                return_value={"perfil": "funcionario"},
+            ),
+            patch(
+                "operativos.api_views.obtener_sedes",
+                return_value=[{"id": "sede-1", "nombre": "Sede Central"}],
+            ),
+            patch(
+                "operativos.api_views.obtener_especies",
+                return_value=[
+                    {"id": "perro", "nombre": "Perro"},
+                    {"id": "gato", "nombre": "Gato"},
+                ],
+            ),
+            patch(
+                "operativos.api_views.actualizar_operativo"
+            ) as actualizar,
+        ):
+            respuesta = self.client.patch(
+                reverse(
+                    "api_actualizar_operativo",
+                    args=["65a000000000000000000004"],
+                ),
+                data=json.dumps({
+                    "cuposPorEspecie": [
+                        {"especieId": "perro", "total": 0},
+                        {"especieId": "gato", "total": 0},
+                    ],
+                }),
+                content_type="application/json",
+                HTTP_AUTHORIZATION="Bearer token-prueba",
+            )
+
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(
+            respuesta.json()["error"]["codigo"],
+            "CUPOS_INVALIDOS",
+        )
+        actualizar.assert_not_called()

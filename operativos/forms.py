@@ -1,7 +1,11 @@
 from django import forms
 from django.utils import timezone
 
-from .validators import validar_fecha_hora_futura
+from .validators import (
+    CuposInsuficientesError,
+    validar_cupos_minimos,
+    validar_fecha_hora_futura,
+)
 
 class OperativoForm(forms.Form):
 
@@ -52,3 +56,21 @@ class OperativoForm(forms.Form):
         fecha_hora = self.cleaned_data["fecha_hora"]
         validar_fecha_hora_futura(fecha_hora)
         return fecha_hora
+
+    def clean(self):
+        cleaned_data = super().clean()
+        nombres_cupos = [
+            nombre for nombre in self.fields if nombre.startswith("cupos_")
+        ]
+
+        if all(nombre in cleaned_data for nombre in nombres_cupos):
+            try:
+                validar_cupos_minimos([
+                    {"total": cleaned_data[nombre]}
+                    for nombre in nombres_cupos
+                ])
+            except CuposInsuficientesError as error:
+                campo_error = nombres_cupos[0] if nombres_cupos else None
+                self.add_error(campo_error, str(error))
+
+        return cleaned_data

@@ -14,6 +14,7 @@ from .services import (
     listar_operativos,
     obtener_operativo,
 )
+from .validators import CuposInsuficientesError
 
 from common.nucleo_client import obtener_sedes, obtener_especies, iniciar_sesion_nucleo, validar_sesion_nucleo
 
@@ -183,6 +184,9 @@ def crear_operativo(request):
 
             try:
                 guardar_operativo(datos_operativo)
+
+            except CuposInsuficientesError as cupos_error:
+                error = str(cupos_error)
 
             except (RuntimeError, PyMongoError):
                 error = "No fue posible guardar el operativo. Intente nuevamente."
@@ -438,6 +442,8 @@ def editar_operativo(request, id_operativo):
                 id_operativo,
                 datos_actualizados
             )
+        except CuposInsuficientesError as error_cupos:
+            error = str(error_cupos)
         except CuposReservadosError:
             error = (
                 "No se pueden reducir ni eliminar cupos que ya están "

@@ -2,11 +2,13 @@ from typing import Any
 from common.mongo import db
 from bson import ObjectId
 from bson.errors import InvalidId
+from .validators import validar_cupos_minimos
 
 class CuposReservadosError(Exception):
     pass
 
 def guardar_operativo(datos: dict[str, Any]) -> str:
+    validar_cupos_minimos(datos.get("cuposPorEspecie"))
 
     if db is None:
         raise RuntimeError("La conexion con MongoDB no esta configurada.")
@@ -74,6 +76,7 @@ def actualizar_operativo(id_operativo, datos):
     cambios = dict(datos)
 
     if "cuposPorEspecie" in cambios:
+        validar_cupos_minimos(cambios["cuposPorEspecie"])
 
         cupos_actuales = {
             c["especieId"]: c

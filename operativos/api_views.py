@@ -6,7 +6,11 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from common.nucleo_client import (validar_sesion_nucleo, obtener_sedes, obtener_especies)
 from .services import guardar_operativo, listar_operativos, actualizar_operativo, CuposReservadosError
-from .validators import validar_fecha_hora_futura
+from .validators import (
+    CuposInsuficientesError,
+    validar_cupos_minimos,
+    validar_fecha_hora_futura,
+)
 
 
 
@@ -220,6 +224,15 @@ def crear_operativo_api(request):
             "total": cantidad,
             "disponibles": cantidad
         })
+
+    try:
+        validar_cupos_minimos(cupos_guardar)
+    except CuposInsuficientesError as error:
+        return respuesta_error(
+            "CUPOS_INVALIDOS",
+            str(error),
+            400
+        )
 
     datos_operativo = {
         "tipoOperativo": tipo,
@@ -578,10 +591,26 @@ def actualizar_operativo_api(request, id_operativo):
                     "total": cantidad
                 })
 
+            try:
+                validar_cupos_minimos(cupos_guardar)
+            except CuposInsuficientesError as error:
+                return respuesta_error(
+                    "CUPOS_INVALIDOS",
+                    str(error),
+                    400
+                )
+
             cambios["cuposPorEspecie"] = cupos_guardar
 
     try:
         actualizado = actualizar_operativo(id_operativo, cambios)
+
+    except CuposInsuficientesError as error:
+        return respuesta_error(
+            "CUPOS_INVALIDOS",
+            str(error),
+            400
+        )
 
     except CuposReservadosError:
         return respuesta_error(
