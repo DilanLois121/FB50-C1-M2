@@ -7,7 +7,13 @@ from django.utils import timezone
 from pymongo.errors import PyMongoError
 
 from .forms import OperativoForm
-from .services import guardar_operativo, listar_operativos
+from .services import (
+    CuposReservadosError,
+    actualizar_operativo,
+    guardar_operativo,
+    listar_operativos,
+    obtener_operativo,
+)
 
 from common.nucleo_client import obtener_sedes, obtener_especies, iniciar_sesion_nucleo, validar_sesion_nucleo
 
@@ -279,6 +285,13 @@ def listar_operativos_pagina(request):
     for documento in documentos:
         operativo = documento.copy()
         operativo["id"] = str(documento["_id"])
+        fecha_hora = documento.get("fechaHora")
+        if fecha_hora is not None and timezone.is_naive(fecha_hora):
+            fecha_hora = timezone.make_aware(
+                fecha_hora,
+                datetime_timezone.utc
+            )
+        operativo["fechaHora"] = fecha_hora
         operativo["sedeNombre"] = sedes_por_id.get(
             documento.get("sedeId"),
             documento.get("sedeId", "Sin sede")
@@ -310,5 +323,142 @@ def listar_operativos_pagina(request):
             "pagina_anterior": page > 1,
             "pagina_siguiente": page < total_paginas,
             "error_catalogos": error_catalogos,
+        }
+    )
+
+
+def editar_operativo(request, id_operativo):
+    token = request.session.get("token_nucleo")
+
+    if not token:
+        return redirect("iniciar_sesion")
+
+    try:
+        usuario = validar_sesion_nucleo(token)
+    except (RuntimeError, ValueError):
+        messages.error(
+            request,
+            "No fue posible validar la sesión. Intente nuevamente."
+        )
+        return redirect("iniciar_sesion")
+
+    if usuario is None:
+        request.session.flush()
+        messages.warning(
+            request,
+            "Su sesión ha expirado. Inicie sesión nuevamente."
+        )
+        return redirect("iniciar_sesion")
+
+    perfil = str(usuario.get("perfil", "")).strip().lower()
+    if perfil not in ("funcionario", "jefatura"):
+        messages.error(
+            request,
+            "No tiene permisos para actualizar operativos."
+        )
+        return redirect("iniciar_sesion")
+
+    try:
+        operativo = obtener_operativo(id_operativo)
+    except ValueError:
+        messages.error(request, "El identificador del operativo no es válido.")
+        return redirect("listar_operativos")
+    except (RuntimeError, PyMongoError):
+        messages.error(
+            request,
+            "No fue posible consultar el operativo en la base de datos."
+        )
+        return redirect("listar_operativos")
+
+    if operativo is None:
+        messages.error(request, "No se encontró el operativo solicitado.")
+        return redirect("listar_operativos")
+
+    try:
+        sedes = obtener_sedes()
+        especies = obtener_especies()
+    except (RuntimeError, ValueError):
+        messages.error(
+            request,
+            "No fue posible cargar los catálogos del núcleo. Intente nuevamente."
+        )
+        return redirect("listar_operativos")
+
+    fecha_hora = operativo["fechaHora"]
+    if timezone.is_naive(fecha_hora):
+        fecha_hora = timezone.make_aware(
+            fecha_hora,
+            datetime_timezone.utc
+        )
+    valores_iniciales = {
+        "tipo_operativo": operativo["tipoOperativo"],
+        "fecha_hora": timezone.localtime(fecha_hora),
+        "sede_id": operativo["sedeId"],
+    }
+    valores_iniciales.update({
+        f"cupos_{cupo['especieId']}": cupo["total"]
+        for cupo in operativo.get("cuposPorEspecie", [])
+    })
+
+    formulario = OperativoForm(
+        request.POST or None,
+        initial=valores_iniciales,
+        sedes=sedes,
+        especies=especies,
+    )
+    error = None
+
+    if request.method == "POST" and formulario.is_valid():
+        fecha_hora_actualizada = formulario.cleaned_data["fecha_hora"]
+        if timezone.is_naive(fecha_hora_actualizada):
+            fecha_hora_actualizada = timezone.make_aware(
+                fecha_hora_actualizada,
+                timezone.get_current_timezone()
+            )
+
+        datos_actualizados = {
+            "tipoOperativo": formulario.cleaned_data["tipo_operativo"],
+            "fechaHora": fecha_hora_actualizada.astimezone(
+                datetime_timezone.utc
+            ),
+            "sedeId": formulario.cleaned_data["sede_id"],
+            "cuposPorEspecie": [
+                {
+                    "especieId": especie["id"],
+                    "total": formulario.cleaned_data[
+                        f"cupos_{especie['id']}"
+                    ],
+                }
+                for especie in especies
+            ],
+        }
+
+        try:
+            actualizado = actualizar_operativo(
+                id_operativo,
+                datos_actualizados
+            )
+        except CuposReservadosError:
+            error = (
+                "No se pueden reducir ni eliminar cupos que ya están "
+                "reservados."
+            )
+        except (RuntimeError, PyMongoError):
+            error = (
+                "No fue posible actualizar el operativo. Intente nuevamente."
+            )
+        else:
+            if actualizado:
+                messages.success(request, "Operativo actualizado correctamente.")
+                return redirect("listar_operativos")
+            error = "No se encontró el operativo solicitado."
+
+    return render(
+        request,
+        "operativos/editar.html",
+        {
+            "formulario": formulario,
+            "error": error,
+            "id_operativo": id_operativo,
         }
     )

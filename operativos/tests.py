@@ -1,3 +1,4 @@
+from datetime import datetime, timezone as datetime_timezone
 from unittest.mock import patch
 
 from bson import ObjectId
@@ -139,3 +140,78 @@ class OperativosListPageTests(TestCase):
 
         self.assertRedirects(respuesta, reverse("iniciar_sesion"))
         listar.assert_not_called()
+
+
+class OperativoEditPageTests(TestCase):
+    operativo_id = "65a000000000000000000002"
+
+    def setUp(self):
+        session = self.client.session
+        session["token_nucleo"] = "token-prueba"
+        session.save()
+
+    @patch(
+        "operativos.views.actualizar_operativo",
+        return_value=True,
+    )
+    @patch(
+        "operativos.views.obtener_especies",
+        return_value=[{"id": "perro", "nombre": "Perro"}],
+    )
+    @patch(
+        "operativos.views.obtener_sedes",
+        return_value=[{"id": "sede-1", "nombre": "Sede Central"}],
+    )
+    @patch("operativos.views.obtener_operativo")
+    @patch(
+        "operativos.views.validar_sesion_nucleo",
+        return_value={"perfil": "funcionario"},
+    )
+    def test_post_actualiza_operativo_en_mongo(
+        self,
+        validar_sesion,
+        obtener_operativo,
+        obtener_sedes,
+        obtener_especies,
+        actualizar,
+    ):
+        obtener_operativo.return_value = {
+            "_id": ObjectId(self.operativo_id),
+            "tipoOperativo": "esterilizacion",
+            "fechaHora": datetime(
+                2026, 1, 15, 13, 30, tzinfo=datetime_timezone.utc
+            ),
+            "sedeId": "sede-1",
+            "cuposPorEspecie": [
+                {
+                    "especieId": "perro",
+                    "total": 10,
+                    "disponibles": 10,
+                }
+            ],
+        }
+
+        respuesta = self.client.post(
+            reverse("editar_operativo", args=[self.operativo_id]),
+            {
+                "tipo_operativo": "chipeo",
+                "fecha_hora": "2026-02-10T10:30",
+                "sede_id": "sede-1",
+                "cupos_perro": "15",
+            },
+        )
+
+        self.assertRedirects(respuesta, reverse("listar_operativos"))
+        actualizar.assert_called_once()
+        self.assertEqual(actualizar.call_args.args[0], self.operativo_id)
+        datos_actualizados = actualizar.call_args.args[1]
+        self.assertEqual(datos_actualizados["tipoOperativo"], "chipeo")
+        self.assertEqual(datos_actualizados["sedeId"], "sede-1")
+        self.assertEqual(
+            datos_actualizados["cuposPorEspecie"],
+            [{"especieId": "perro", "total": 15}],
+        )
+        self.assertEqual(
+            datos_actualizados["fechaHora"].utcoffset().total_seconds(),
+            0,
+        )
