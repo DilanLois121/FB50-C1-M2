@@ -6,7 +6,7 @@ from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 from pymongo.errors import PyMongoError
 
 from .auth import requiere_perfiles
@@ -21,6 +21,7 @@ from .services import (
     crear_inscripcion,
     listar_inscripciones,
 )
+from operativos.services import listar_operativos
 
 
 PERFILES_INSCRIPCIONES = ("funcionario", "vecino", "comunitario")
@@ -39,20 +40,53 @@ def pagina_mis_inscripciones(request):
             "Solo vecinos y comunitarios pueden acceder a esta página."
         )
 
+    try:
+        _, documentos = listar_operativos(page=1, limit=100)
+    except (PyMongoError, RuntimeError):
+        documentos = []
+        error_operativos = (
+            "No fue posible consultar los operativos disponibles."
+        )
+    else:
+        error_operativos = None
+
+    operativos = []
+    for documento in documentos:
+        cupos = documento.get("cuposPorEspecie", [])
+        tiene_cupos = False
+        if isinstance(cupos, list):
+            tiene_cupos = any(
+                isinstance(cupo, dict)
+                and isinstance(cupo.get("disponibles"), int)
+                and not isinstance(cupo.get("disponibles"), bool)
+                and cupo["disponibles"] > 0
+                for cupo in cupos
+            )
+        operativos.append({
+            "id": str(documento.get("_id", "")),
+            "tipo": documento.get("tipoOperativo", "Operativo"),
+            "fecha": documento.get("fechaHora"),
+            "disponible": (
+                documento.get("cerrado") is not True and tiene_cupos
+            ),
+        })
+
     return render(
         request,
         "Inscripciones/inscripciones.html",
         {
             "api_url": reverse("api_mis_inscripciones_web"),
+            "crear_url": reverse("api_crear_inscripcion_web"),
+            "operativos": operativos,
+            "error_operativos": error_operativos,
         },
     )
 
-@require_GET
-def api_mis_inscripciones_web(request):
-    token = request.session.get("token_nucleo")
 
+def _validar_sesion_web(request):
+    token = request.session.get("token_nucleo")
     if not token:
-        return _respuesta_error(
+        return None, None, None, _respuesta_error(
             "TOKEN_REQUERIDO",
             "Debe iniciar sesión nuevamente.",
             401
@@ -61,13 +95,13 @@ def api_mis_inscripciones_web(request):
     try:
         usuario = validar_sesion_nucleo(token)
     except RuntimeError:
-        return _respuesta_error(
+        return None, None, None, _respuesta_error(
             "NUCLEO_NO_DISPONIBLE",
             "No fue posible validar la sesión.",
             503
         )
     except ValueError:
-        return _respuesta_error(
+        return None, None, None, _respuesta_error(
             "RESPUESTA_NUCLEO_INVALIDA",
             "No fue posible procesar la respuesta del núcleo.",
             502
@@ -75,32 +109,63 @@ def api_mis_inscripciones_web(request):
 
     if usuario is None:
         request.session.flush()
-        return _respuesta_error(
+        return None, None, None, _respuesta_error(
             "TOKEN_INVALIDO",
             "Su sesión ha expirado.",
             401
         )
 
-    rut = usuario.get("rut", "").strip()
-    perfil = usuario.get("perfil", "").strip().lower()
+    if not isinstance(usuario, dict):
+        return None, None, None, _respuesta_error(
+            "RESPUESTA_NUCLEO_INVALIDA",
+            "La respuesta del núcleo no contiene un usuario válido.",
+            502
+        )
 
+    rut = usuario.get("rut")
+    perfil = usuario.get("perfil")
+    if (
+        not isinstance(rut, str)
+        or not rut.strip()
+        or not isinstance(perfil, str)
+        or not perfil.strip()
+    ):
+        return None, None, None, _respuesta_error(
+            "RESPUESTA_NUCLEO_INVALIDA",
+            "La respuesta del núcleo no contiene un usuario y perfil válidos.",
+            502
+        )
+
+    rut = rut.strip()
+    perfil = perfil.strip().lower()
+    perfil_sesion = request.session.get("perfil_usuario")
     if (
         rut != request.session.get("rut_usuario")
-        or perfil != request.session.get("perfil_usuario")
+        or not isinstance(perfil_sesion, str)
+        or perfil != perfil_sesion.strip().lower()
     ):
         request.session.flush()
-        return _respuesta_error(
+        return None, None, None, _respuesta_error(
             "SESION_INVALIDA",
             "La información de su sesión no coincide.",
             401
         )
 
     if perfil not in PERFILES_CONSULTA_WEB:
-        return _respuesta_error(
+        return None, None, None, _respuesta_error(
             "PERFIL_NO_AUTORIZADO",
             "Su perfil no tiene permisos para este recurso.",
             403
         )
+
+    return token, rut, perfil, None
+
+
+@require_GET
+def api_mis_inscripciones_web(request):
+    _, rut, _, error_respuesta = _validar_sesion_web(request)
+    if error_respuesta is not None:
+        return error_respuesta
 
     try:
         page = int(request.GET.get("page", "1"))
@@ -168,6 +233,53 @@ def api_mis_inscripciones_web(request):
         "totalPaginas": (total + limit - 1) // limit,
         "datos": datos,
     })
+
+
+@require_POST
+def api_crear_inscripcion_web(request):
+    token, rut, perfil, error_respuesta = _validar_sesion_web(request)
+    if error_respuesta is not None:
+        return error_respuesta
+
+    try:
+        datos = InscripcionSerializer.validar_creacion(_leer_json(request))
+        documento = crear_inscripcion(
+            operativo_id=datos["operativoId"],
+            animal_id=datos["animalId"],
+            rut_solicitante=rut,
+            perfil=perfil,
+            token=token,
+        )
+    except ErrorValidacionInscripcion as error:
+        return _respuesta_error(
+            error.codigo,
+            error.mensaje,
+            error.estado_http
+        )
+    except ErrorInscripciones as error:
+        return _respuesta_error(
+            error.codigo,
+            error.mensaje,
+            error.estado_http
+        )
+    except (PyMongoError, RuntimeError):
+        return _respuesta_error(
+            "ERROR_BASE_DATOS",
+            "No fue posible guardar la inscripción.",
+            500
+        )
+
+    try:
+        datos_salida = InscripcionSerializer.representar(documento)
+    except ErrorSalidaInscripcion:
+        return _respuesta_error(
+            "ERROR_RESPUESTA",
+            "No fue posible representar la inscripción guardada.",
+            500
+        )
+
+    return JsonResponse({"datos": datos_salida}, status=201)
+
 
 def _respuesta_error(codigo: str, mensaje: str, estado: int) -> JsonResponse:
     return JsonResponse(
