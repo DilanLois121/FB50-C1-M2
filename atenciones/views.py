@@ -13,6 +13,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
 from inscripciones.auth import requiere_perfiles
+from .cuidados_services import listar_atendidas_con_cuidados
 from .services import ErrorAtenciones, registrar_atencion, cerrar_operativo
 
 from django.shortcuts import redirect
@@ -80,13 +81,16 @@ def pagina_veterinario(request):
                 inscripcion.get("animalId", "")
             )
 
+        inscripciones_atendidas = listar_atendidas_con_cuidados()
+
     except (PyMongoError, RuntimeError):
         return render(
             request,
             "atenciones/veterinario.html",
             {
                 "error": "No fue posible consultar las inscripciones.",
-                "inscripciones": []
+                "inscripciones": [],
+                "inscripciones_atendidas": [],
             }
         )
 
@@ -95,6 +99,8 @@ def pagina_veterinario(request):
         "atenciones/veterinario.html",
         {
             "inscripciones": inscripciones,
+            "inscripciones_atendidas": inscripciones_atendidas,
+            "rut": rut,
             "rut_veterinario": rut,
         }
     )
