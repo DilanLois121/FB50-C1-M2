@@ -12,7 +12,10 @@
     </form>
 
     <h1>Operativos registrados</h1>
-    <p><a href="{% url 'crear_operativo' %}">Registrar un operativo</a></p>
+    <p>
+        <a href="{% url 'crear_operativo' %}">Registrar un operativo</a> |
+        <a href="{% url 'pagina_cuidados' %}">Consultar cuidados registrados</a>
+    </p>
 
     {% if messages %}
         {% for message in messages %}

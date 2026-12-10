@@ -88,6 +88,107 @@ def agregar_nota_complementaria(cuidado_id, usuario, texto_nota):
     return nueva_nota
 
 
+def _formatear_cuidado_para_perfil(cuidado, perfil_solicitante):
+    """Formatea un documento de cuidado y oculta datos sensibles a funcionarios."""
+    cuidado_formateado = dict(cuidado)
+    cuidado_id = str(cuidado_formateado["_id"])
+    cuidado_formateado["_id"] = cuidado_id
+    cuidado_formateado["id"] = cuidado_id
+    cuidado_formateado["inscripcion_id"] = str(
+        cuidado_formateado["inscripcion_id"]
+    )
+
+    if perfil_solicitante == "funcionario":
+        cuidado_formateado.pop("detalle_quirurgico", None)
+
+    return cuidado_formateado
+
+
+def existe_cuidado_para_inscripcion(inscripcion_id):
+    """Indica si la inscripción ya tiene un registro de cuidado."""
+    if db is None:
+        raise RuntimeError("La conexión con MongoDB no está configurada.")
+
+    inscripcion_object_id = _validar_id(inscripcion_id, "inscripcion")
+    return db["cuidados"].find_one(
+        {"inscripcion_id": inscripcion_object_id},
+        {"_id": 1}
+    ) is not None
+
+
+def listar_atendidas_con_cuidados():
+    """Lista inscripciones atendidas junto con su cuidado asociado, si existe."""
+    if db is None:
+        raise RuntimeError("La conexión con MongoDB no está configurada.")
+
+    inscripciones = list(
+        db["inscripciones"].find(
+            {"estado": "atendida"},
+            {
+                "_id": 1,
+                "operativoId": 1,
+                "animalId": 1,
+                "rutSolicitante": 1,
+                "estado": 1,
+            }
+        )
+    )
+
+    if not inscripciones:
+        return []
+
+    inscripcion_ids = [inscripcion["_id"] for inscripcion in inscripciones]
+    cuidados_cursor = db["cuidados"].find(
+        {"inscripcion_id": {"$in": inscripcion_ids}}
+    )
+    cuidados_por_inscripcion = {
+        str(cuidado["inscripcion_id"]): _formatear_cuidado_para_perfil(
+            cuidado,
+            "veterinario"
+        )
+        for cuidado in cuidados_cursor
+    }
+
+    resultado = []
+    for inscripcion in inscripciones:
+        inscripcion_id = str(inscripcion["_id"])
+        resultado.append({
+            "id": inscripcion_id,
+            "operativoId": str(inscripcion.get("operativoId", "")),
+            "animalId": str(inscripcion.get("animalId", "")),
+            "rutSolicitante": inscripcion.get("rutSolicitante", ""),
+            "estado": inscripcion.get("estado", ""),
+            "cuidado": cuidados_por_inscripcion.get(inscripcion_id),
+        })
+
+    return resultado
+
+
+def listar_cuidados_por_perfil(perfil_solicitante, inscripcion_id=None):
+    """Lista cuidados aplicando las reglas de confidencialidad según perfil."""
+    if db is None:
+        raise RuntimeError("La conexión con MongoDB no está configurada.")
+
+    if inscripcion_id and inscripcion_id.strip():
+        return [
+            obtener_cuidado_por_inscripcion(
+                inscripcion_id.strip(),
+                perfil_solicitante
+            )
+        ]
+
+    cuidados = list(db["cuidados"].find())
+    cuidados_formateados = [
+        _formatear_cuidado_para_perfil(cuidado, perfil_solicitante)
+        for cuidado in cuidados
+    ]
+    cuidados_formateados.sort(
+        key=lambda item: item.get("fecha_registro", ""),
+        reverse=True
+    )
+    return cuidados_formateados
+
+
 def obtener_cuidado_por_inscripcion(
     inscripcion_id,
     perfil_solicitante,
@@ -139,17 +240,4 @@ def obtener_cuidado_por_inscripcion(
             404
         )
 
-    cuidado_formateado = dict(cuidado)
-
-    cuidado_formateado["_id"] = str(
-        cuidado_formateado["_id"]
-    )
-
-    cuidado_formateado["inscripcion_id"] = str(
-        cuidado_formateado["inscripcion_id"]
-    )
-
-    if perfil_solicitante == "funcionario":
-        cuidado_formateado.pop("detalle_quirurgico", None)
-
-    return cuidado_formateado
+    return _formatear_cuidado_para_perfil(cuidado, perfil_solicitante)

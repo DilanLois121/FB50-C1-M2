@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cuidados veterinarios registrados</title>
+</head>
+<body>
+
+    <form method="post" action="{% url 'cerrar_sesion' %}">
+        {% csrf_token %}
+        <button type="submit">Cerrar sesión</button>
+    </form>
+
+    <h1>Cuidados veterinarios postoperatorios</h1>
+
+    {% if perfil %}
+        <p>Usuario: {{ rut }} (Perfil: <strong>{{ perfil }}</strong>)</p>
+    {% endif %}
+
+    <p>
+        {% if perfil == "veterinario" %}
+            <a href="{% url 'pagina_veterinario' %}">Volver al panel veterinario</a>
+        {% elif perfil == "funcionario" %}
+            <a href="{% url 'crear_operativo' %}">Volver a operativos</a>
+        {% endif %}
+    </p>
+
+    {% if perfil == "funcionario" %}
+        <p>
+            <strong>Aviso de confidencialidad:</strong>
+            por restricción de privacidad médica, el detalle quirúrgico está oculto para el perfil funcionario.
+        </p>
+    {% endif %}
+
+    <form method="get" action="{% url 'pagina_cuidados' %}">
+        <label for="inscripcion_id">Filtrar por ID de inscripción (opcional):</label>
+        <input
+            type="text"
+            id="inscripcion_id"
+            name="inscripcion_id"
+            value="{{ inscripcion_id }}"
+            placeholder="Ej.: 6744..."
+        >
+        <button type="submit">Buscar</button>
+        {% if inscripcion_id %}
+            <a href="{% url 'pagina_cuidados' %}">Limpiar</a>
+        {% endif %}
+    </form>
+
+    {% if error %}
+        <p role="alert" style="color: red;">{{ error }}</p>
+    {% endif %}
+
+    {% if cuidados %}
+        <br>
+        <table border="1" cellpadding="8">
+            <thead>
+                <tr>
+                    <th>ID inscripción</th>
+                    <th>Veterinario RUT</th>
+                    <th>Fecha registro</th>
+                    <th>Indicaciones</th>
+                    <th>Medicamentos</th>
+                    {% if perfil == "veterinario" %}
+                        <th>Detalle quirúrgico</th>
+                    {% endif %}
+                    <th>Notas complementarias</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cuidado in cuidados %}
+                    <tr>
+                        <td>{{ cuidado.inscripcion_id }}</td>
+                        <td>{{ cuidado.veterinario_rut }}</td>
+                        <td>{{ cuidado.fecha_registro }}</td>
+                        <td>{{ cuidado.indicaciones }}</td>
+                        <td>
+                            {% if cuidado.medicamentos %}
+                                <ul>
+                                    {% for med in cuidado.medicamentos %}
+                                        <li>{{ med }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                Sin medicamentos
+                            {% endif %}
+                        </td>
+                        {% if perfil == "veterinario" %}
+                            <td>{{ cuidado.detalle_quirurgico }}</td>
+                        {% endif %}
+                        <td>
+                            {% if cuidado.notas_complementarias %}
+                                <ul>
+                                    {% for nota in cuidado.notas_complementarias %}
+                                        <li>
+                                            {{ nota.nota }}
+                                            ({{ nota.autor_rut }} - {{ nota.fecha }})
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                Sin notas complementarias
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% elif not error %}
+        <p>No hay cuidados registrados.</p>
+    {% endif %}
+
+</body>
+</html>

@@ -4,6 +4,7 @@ from inscripciones import views as inscripciones_views
 from operativos import views
 from operativos import api_views
 from atenciones import views as atenciones_views
+from atenciones import cuidados_views
 
 
 urlpatterns = [
@@ -31,6 +32,17 @@ urlpatterns = [
     path('api/operativos/', include('atenciones.urls')),
     path('api/operativos/<str:id_operativo>', api_views.actualizar_operativo_api, name='api_actualizar_operativo'),
     path('veterinario/',atenciones_views.pagina_veterinario,name='pagina_veterinario'),
+    path(
+        'veterinario/cuidados/<str:inscripcion_id>/registrar/',
+        cuidados_views.registrar_cuidado_web,
+        name='registrar_cuidado_web',
+    ),
+    path(
+        'veterinario/cuidados/<str:cuidado_id>/notas/',
+        cuidados_views.agregar_nota_cuidado_web,
+        name='agregar_nota_cuidado_web',
+    ),
+    path('cuidados/', cuidados_views.pagina_cuidados, name='pagina_cuidados'),
     path(
     "inscripciones/gestionar/",
     views.gestionar_inscripciones,
