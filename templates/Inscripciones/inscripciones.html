@@ -94,6 +94,7 @@
                                 <th scope="col">Inscripción</th>
                                 <th scope="col">Animal</th>
                                 <th scope="col">Operativo</th>
+                                <th scope="col">Detalle del operativo</th>
                                 <th scope="col">Estado</th>
                                 <th scope="col">Fecha de creación</th>
                             </tr>
@@ -112,6 +113,16 @@
                     </button>
                 </nav>
             </div>
+            <dialog id="operative-details" aria-labelledby="operative-details-title">
+                <h2 id="operative-details-title">Detalle del operativo</h2>
+                <p><strong>Tipo:</strong> <span id="operative-type"></span></p>
+                <p><strong>Fecha y hora:</strong> <span id="operative-date"></span></p>
+                <p><strong>Sede:</strong> <span id="operative-location"></span></p>
+                <p><strong>Estado:</strong> <span id="operative-status"></span></p>
+                <form method="dialog">
+                    <button class="button--secondary" type="submit">Cerrar</button>
+                </form>
+            </dialog>
         </section>
 {% endblock %}
 
@@ -136,6 +147,11 @@
             const pageIndicator = document.getElementById("page-indicator");
             const previousPage = document.getElementById("previous-page");
             const nextPage = document.getElementById("next-page");
+            const operativeDetails = document.getElementById("operative-details");
+            const operativeType = document.getElementById("operative-type");
+            const operativeDate = document.getElementById("operative-date");
+            const operativeLocation = document.getElementById("operative-location");
+            const operativeStatus = document.getElementById("operative-status");
             const pageSize = 20;
             let currentPage = 1;
             let totalPages = 0;
@@ -168,6 +184,9 @@
             }
 
             function formatDate(value) {
+                if (!value) {
+                    return "—";
+                }
                 const date = new Date(value);
                 if (Number.isNaN(date.getTime())) {
                     return value || "—";
@@ -192,6 +211,25 @@
                     addCell(row, inscription.id);
                     addCell(row, inscription.animalId);
                     addCell(row, inscription.operativoId);
+
+                    const detailsCell = document.createElement("td");
+                    const detailsButton = document.createElement("button");
+                    detailsButton.type = "button";
+                    detailsButton.textContent = "Ver detalle";
+                    detailsButton.disabled = !inscription.operativo;
+                    detailsButton.addEventListener("click", () => {
+                        const operativo = inscription.operativo;
+                        operativeType.textContent = operativo.tipo || "No disponible";
+                        operativeDate.textContent = formatDate(operativo.fechaHora);
+                        operativeLocation.textContent = operativo.sede || "No disponible";
+                        operativeStatus.textContent =
+                            typeof operativo.cerrado === "boolean"
+                                ? (operativo.cerrado ? "Cerrado" : "Abierto")
+                                : "No disponible";
+                        operativeDetails.showModal();
+                    });
+                    detailsCell.append(detailsButton);
+                    row.append(detailsCell);
 
                     const stateCell = document.createElement("td");
                     const state = document.createElement("span");

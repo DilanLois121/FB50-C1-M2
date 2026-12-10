@@ -7,7 +7,11 @@ from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 
 from .services import ErrorInscripciones
-from .views import api_crear_inscripcion_web, pagina_mis_inscripciones
+from .views import (
+    api_crear_inscripcion_web,
+    api_mis_inscripciones_web,
+    pagina_mis_inscripciones,
+)
 
 
 class InscripcionWebPageTests(SimpleTestCase):
@@ -54,6 +58,11 @@ class InscripcionWebPageTests(SimpleTestCase):
                 )
                 self.assertIn('name="operativoId"', contenido)
                 self.assertIn('name="animalId"', contenido)
+                self.assertIn('id="operative-details"', contenido)
+                self.assertIn(
+                    'detailsButton.textContent = "Ver detalle"',
+                    contenido,
+                )
                 self.assertIn(
                     'value="65a000000000000000000001"',
                     contenido,
@@ -187,3 +196,60 @@ class InscripcionWebCreateTests(SimpleTestCase):
 
         self.assertEqual(respuesta.status_code, 403)
         crear.assert_not_called()
+
+
+class MisInscripcionesDetailsTests(SimpleTestCase):
+    def test_api_incluye_detalle_del_operativo_asociado(self):
+        request = RequestFactory().get(
+            reverse("api_mis_inscripciones_web"),
+        )
+        request.session = {
+            "token_nucleo": "token-prueba",
+            "rut_usuario": "12345678-9",
+            "perfil_usuario": "vecino",
+        }
+        inscripcion = {
+            "_id": ObjectId("65a000000000000000000010"),
+            "operativoId": "65a000000000000000000001",
+            "animalId": "SIM-000009",
+            "rutSolicitante": "12345678-9",
+            "estado": "solicitada",
+            "fechaCreacion": "2026-12-10T12:00:00Z",
+        }
+        operativo = {
+            "tipoOperativo": "esterilizacion",
+            "fechaHora": datetime(2026, 12, 20, 15, 30),
+            "sedeId": "sede-central",
+            "cerrado": False,
+        }
+
+        with (
+            patch(
+                "inscripciones.views.validar_sesion_nucleo",
+                return_value={"rut": "12345678-9", "perfil": "vecino"},
+            ),
+            patch(
+                "inscripciones.views.listar_inscripciones",
+                return_value=(1, [inscripcion]),
+            ),
+            patch(
+                "inscripciones.views.obtener_operativos_por_ids",
+                return_value={inscripcion["operativoId"]: operativo},
+            ) as obtener_operativos,
+        ):
+            respuesta = api_mis_inscripciones_web(request)
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = json.loads(respuesta.content)["datos"]
+        self.assertEqual(
+            datos[0]["operativo"],
+            {
+                "tipo": "esterilizacion",
+                "fechaHora": "2026-12-20T15:30:00Z",
+                "sede": "sede-central",
+                "cerrado": False,
+            },
+        )
+        obtener_operativos.assert_called_once_with(
+            [inscripcion["operativoId"]],
+        )

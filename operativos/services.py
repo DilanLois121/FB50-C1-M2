@@ -38,6 +38,27 @@ def listar_operativos(page=1, limit=20):
     return total, documentos
 
 
+def obtener_operativos_por_ids(ids_operativos):
+    if db is None:
+        raise RuntimeError("La conexión con MongoDB no está configurada.")
+
+    object_ids = []
+    for id_operativo in set(ids_operativos):
+        try:
+            object_ids.append(ObjectId(id_operativo))
+        except (InvalidId, TypeError):
+            continue
+
+    if not object_ids:
+        return {}
+
+    documentos = db["operativos"].find(
+        {"_id": {"$in": object_ids}},
+        {"tipoOperativo": 1, "fechaHora": 1, "sedeId": 1, "cerrado": 1},
+    )
+    return {str(documento["_id"]): documento for documento in documentos}
+
+
 def obtener_operativo(id_operativo):
     if db is None:
         raise RuntimeError(

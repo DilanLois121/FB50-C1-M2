@@ -1,6 +1,8 @@
 """Vistas HTTP del recurso Inscripciones."""
 
 import json
+from datetime import datetime, timezone
+
 from common.nucleo_client import validar_sesion_nucleo
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
@@ -21,7 +23,7 @@ from .services import (
     crear_inscripcion,
     listar_inscripciones,
 )
-from operativos.services import listar_operativos
+from operativos.services import listar_operativos, obtener_operativos_por_ids
 
 
 PERFILES_INSCRIPCIONES = ("funcionario", "vecino", "comunitario")
@@ -161,6 +163,42 @@ def _validar_sesion_web(request):
     return token, rut, perfil, None
 
 
+def _representar_detalle_operativo(documento):
+    fecha = documento.get("fechaHora")
+    if isinstance(fecha, datetime):
+        if fecha.tzinfo is None:
+            fecha = fecha.replace(tzinfo=timezone.utc)
+        fecha = fecha.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    elif isinstance(fecha, str):
+        try:
+            fecha_parseada = datetime.fromisoformat(fecha.replace("Z", "+00:00"))
+        except ValueError:
+            fecha = None
+        else:
+            if fecha_parseada.tzinfo is None:
+                fecha_parseada = fecha_parseada.replace(tzinfo=timezone.utc)
+            fecha = (
+                fecha_parseada.astimezone(timezone.utc)
+                .isoformat()
+                .replace("+00:00", "Z")
+            )
+    else:
+        fecha = None
+
+    tipo = documento.get("tipoOperativo")
+    sede = documento.get("sedeId")
+    return {
+        "tipo": tipo if isinstance(tipo, str) else None,
+        "fechaHora": fecha,
+        "sede": sede if isinstance(sede, str) else None,
+        "cerrado": (
+            documento.get("cerrado")
+            if isinstance(documento.get("cerrado"), bool)
+            else None
+        ),
+    }
+
+
 @require_GET
 def api_mis_inscripciones_web(request):
     _, rut, _, error_respuesta = _validar_sesion_web(request)
@@ -207,6 +245,13 @@ def api_mis_inscripciones_web(request):
             estado,
             animal_id,
         )
+        operativos = obtener_operativos_por_ids(
+            [
+                documento.get("operativoId")
+                for documento in documentos
+                if isinstance(documento.get("operativoId"), str)
+            ]
+        )
     except (PyMongoError, RuntimeError):
         return _respuesta_error(
             "ERROR_BASE_DATOS",
@@ -215,10 +260,16 @@ def api_mis_inscripciones_web(request):
         )
 
     try:
-        datos = [
-            InscripcionSerializer.representar(documento)
-            for documento in documentos
-        ]
+        datos = []
+        for documento in documentos:
+            inscripcion = InscripcionSerializer.representar(documento)
+            operativo = operativos.get(inscripcion["operativoId"])
+            inscripcion["operativo"] = (
+                _representar_detalle_operativo(operativo)
+                if operativo is not None
+                else None
+            )
+            datos.append(inscripcion)
     except ErrorSalidaInscripcion:
         return _respuesta_error(
             "ERROR_RESPUESTA",
