@@ -1469,6 +1469,37 @@ class InscripcionTransicionTests(SimpleTestCase):
         colecciones["inscripciones"].find_one_and_update.assert_called_once()
         colecciones["operativos"].update_one.assert_not_called()
 
+    def test_funcionario_cancela_confirmada_y_restituye_cupo_antes_del_operativo(self):
+        colecciones, inscripcion_id, documento, operativo = (
+            self.preparar_transicion(
+                estado="confirmada",
+                horas_hasta_operativo=2,
+            )
+        )
+
+        resultado = self.cambiar(
+            colecciones,
+            inscripcion_id,
+            "cancelada",
+            "funcionario",
+        )
+
+        self.assertEqual(resultado["estado"], "cancelada")
+        colecciones["operativos"].update_one.assert_called_once_with(
+            {
+                "_id": operativo["_id"],
+                "cuposPorEspecie.especieId": "canino",
+            },
+            {"$inc": {"cuposPorEspecie.$.disponibles": 1}}
+        )
+        self.assertEqual(
+            colecciones["inscripciones"].find_one_and_update.call_args.args[0],
+            {
+                "_id": documento["_id"],
+                "estado": "confirmada",
+            },
+        )
+
     def test_cancelar_confirmada_restituye_cupo(self):
         colecciones, inscripcion_id, documento, _ = self.preparar_transicion(
             estado="confirmada",
