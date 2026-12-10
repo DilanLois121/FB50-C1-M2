@@ -1,20 +1,13 @@
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel veterinario</title>
-</head>
+{% extends "base.html" %}
 
-<body>
-
-    <form method="post" action="{% url 'cerrar_sesion' %}">
-        {% csrf_token %}
-        <button type="submit">Cerrar sesión</button>
-    </form>
-
+{% block title %}Panel veterinario{% endblock %}
+{% block content %}
     <h1>Panel veterinario</h1>
+
+    {% if error %}
+        <p role="alert">{{ error }}</p>
+    {% endif %}
 
     <p>
         Bienvenido, veterinario: {{ rut }}
@@ -26,15 +19,10 @@
 
     <h2>Inscripciones pendientes de atención</h2>
 
-    {% if messages %}
-        {% for message in messages %}
-            <p>{{ message }}</p>
-        {% endfor %}
-    {% endif %}
-
     {% if inscripciones %}
 
-        <table border="1" cellpadding="8">
+        <div class="table-wrap">
+        <table>
             <thead>
                 <tr>
                     <th>ID inscripción</th>
@@ -92,6 +80,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
 
     {% else %}
 
@@ -105,7 +94,8 @@
 
     {% if inscripciones_atendidas %}
 
-        <table border="1" cellpadding="8">
+        <div class="table-wrap">
+        <table>
             <thead>
                 <tr>
                     <th>ID inscripción</th>
@@ -214,6 +204,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
 
     {% else %}
 
@@ -221,5 +212,4 @@
 
     {% endif %}
 
-</body>
-</html>
+{% endblock %}

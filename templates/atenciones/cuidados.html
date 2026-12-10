@@ -1,17 +1,7 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cuidados veterinarios registrados</title>
-</head>
-<body>
+{% extends "base.html" %}
 
-    <form method="post" action="{% url 'cerrar_sesion' %}">
-        {% csrf_token %}
-        <button type="submit">Cerrar sesión</button>
-    </form>
-
+{% block title %}Cuidados veterinarios registrados{% endblock %}
+{% block content %}
     <h1>Cuidados veterinarios postoperatorios</h1>
 
     {% if perfil %}
@@ -33,15 +23,19 @@
         </p>
     {% endif %}
 
-    <form method="get" action="{% url 'pagina_cuidados' %}">
-        <label for="inscripcion_id">Filtrar por ID de inscripción (opcional):</label>
-        <input
-            type="text"
-            id="inscripcion_id"
-            name="inscripcion_id"
-            value="{{ inscripcion_id }}"
-            placeholder="Ej.: 6744..."
-        >
+    <form class="filter-form card" method="get" action="{% url 'pagina_cuidados' %}">
+        <div class="field">
+            <label for="inscripcion_id">
+                Filtrar por ID de inscripción (opcional):
+            </label>
+            <input
+                type="text"
+                id="inscripcion_id"
+                name="inscripcion_id"
+                value="{{ inscripcion_id }}"
+                placeholder="Ej.: 6744..."
+            >
+        </div>
         <button type="submit">Buscar</button>
         {% if inscripcion_id %}
             <a href="{% url 'pagina_cuidados' %}">Limpiar</a>
@@ -49,12 +43,13 @@
     </form>
 
     {% if error %}
-        <p role="alert" style="color: red;">{{ error }}</p>
+        <p role="alert">{{ error }}</p>
     {% endif %}
 
     {% if cuidados %}
         <br>
-        <table border="1" cellpadding="8">
+        <div class="table-wrap">
+        <table>
             <thead>
                 <tr>
                     <th>ID inscripción</th>
@@ -107,9 +102,9 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     {% elif not error %}
         <p>No hay cuidados registrados.</p>
     {% endif %}
 
-</body>
-</html>
+{% endblock %}
