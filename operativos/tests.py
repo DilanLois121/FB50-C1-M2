@@ -11,6 +11,14 @@ from .forms import OperativoForm
 
 
 class LoginPageTests(TestCase):
+    def test_home_muestra_inicio_de_sesion_sin_accion_de_cierre(self):
+        respuesta = self.client.get(reverse("home"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Iniciar sesión")
+        self.assertContains(respuesta, 'name="rut"')
+        self.assertNotContains(respuesta, "Cerrar sesión")
+
     def test_vecino_y_comunitario_son_enviados_a_mis_inscripciones(self):
         for perfil, rut in (
             ("vecino", "12345678-9"),

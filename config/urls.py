@@ -9,6 +9,7 @@ from atenciones import cuidados_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('', views.iniciar_sesion, name='home'),
     path('login/', views.iniciar_sesion, name='iniciar_sesion'),
     path('cerrar-sesion/', views.cerrar_sesion, name='cerrar_sesion'),
     path(
