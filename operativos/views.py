@@ -6,6 +6,8 @@ from django.contrib import messages
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_http_methods
 
+from bson import ObjectId
+from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 
 from common.mongo import db
@@ -278,49 +280,67 @@ def gestionar_inscripciones(request):
         return redirect("crear_operativo")
 
     if request.method == "POST":
-
         inscripcion_id = request.POST.get("inscripcion_id", "")
+        nuevo_estado = request.POST.get("accion", "")
+        mensajes_exito = {
+            "confirmada": "Inscripción confirmada correctamente.",
+            "cancelada": "Inscripción cancelada correctamente.",
+        }
+
+        if nuevo_estado not in mensajes_exito:
+            messages.error(request, "La acción solicitada no es válida.")
+            return redirect("gestionar_inscripciones")
 
         try:
             cambiar_estado_inscripcion(
                 inscripcion_id,
-                "confirmada",
+                nuevo_estado,
                 usuario,
                 perfil,
                 token
             )
 
-            messages.success(
-                request,
-                "Inscripción confirmada correctamente."
-            )
+            messages.success(request, mensajes_exito[nuevo_estado])
 
         except ErrorInscripciones as error:
             messages.error(request, error.mensaje)
 
-        except Exception:
+        except (PyMongoError, RuntimeError):
             messages.error(
                 request,
-                "Ocurrió un error al confirmar la inscripción."
+                "Ocurrió un error al actualizar la inscripción."
             )
 
         return redirect("gestionar_inscripciones")
 
     inscripciones = []
 
-    for documento in db["inscripciones"].find({"estado": "solicitada"}):
+    estados_activos = {"$in": ["solicitada", "confirmada"]}
+    for documento in db["inscripciones"].find({"estado": estados_activos}):
+        operativo_id = documento.get("operativoId", "")
+        try:
+            operativo_object_id = ObjectId(str(operativo_id))
+        except (InvalidId, TypeError):
+            operativo_object_id = None
 
-        operativo = db["operativos"].find_one({
-            "_id": documento.get("operativoId")
-        })
+        operativo = (
+            db["operativos"].find_one({"_id": operativo_object_id})
+            if operativo_object_id is not None
+            else None
+        )
 
         inscripciones.append({
             "id": str(documento["_id"]),
             "animal_id": documento.get("animalId", "No disponible"),
             "rut": documento.get("rutSolicitante", "No disponible"),
             "operativo_id": str(documento.get("operativoId", "")),
+            "estado": documento.get("estado", "No disponible"),
             "tipo_operativo": (
                 operativo.get("tipoOperativo", "No disponible")
+                if operativo else "No disponible"
+            ),
+            "sede_id": (
+                operativo.get("sedeId", "No disponible")
                 if operativo else "No disponible"
             ),
         })
