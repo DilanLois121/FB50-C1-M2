@@ -2,11 +2,18 @@
 {% extends "base.html" %}
 
 {% block title %}Panel veterinario{% endblock %}
+
 {% block content %}
     <h1>Panel veterinario</h1>
 
     {% if error %}
         <p role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if messages %}
+        {% for message in messages %}
+            <p role="status">{{ message }}</p>
+        {% endfor %}
     {% endif %}
 
     <p>
@@ -22,64 +29,60 @@
     {% if inscripciones %}
 
         <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>ID inscripción</th>
-                    <th>ID operativo</th>
-                    <th>ID animal</th>
-                    <th>RUT solicitante</th>
-                    <th>Estado</th>
-                    <th>Acción</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {% for inscripcion in inscripciones %}
+            <table>
+                <thead>
                     <tr>
-                        <td>{{ inscripcion.id }}</td>
-
-                        <td>{{ inscripcion.operativoId }}</td>
-
-                        <td>{{ inscripcion.animalId }}</td>
-
-                        <td>{{ inscripcion.rutSolicitante }}</td>
-
-                        <td>{{ inscripcion.estado }}</td>
-
-                        <td>
-                            <form
-                                method="post"
-                                action="{% url 'registrar_atencion_web' inscripcion.id %}"
-                            >
-                                {% csrf_token %}
-
-                                <label for="microchip-{{ inscripcion.id }}">
-                                    Microchip (solo para chipeo):
-                                </label>
-
-                                <br>
-
-                                <input
-                                    type="text"
-                                    id="microchip-{{ inscripcion.id }}"
-                                    name="microchip"
-                                    maxlength="15"
-                                    pattern="[0-9]{15}"
-                                    placeholder="15 dígitos"
-                                >
-
-                                <br><br>
-
-                                <button type="submit">
-                                    Registrar atención
-                                </button>
-                            </form>
-                        </td>
+                        <th>ID inscripción</th>
+                        <th>ID operativo</th>
+                        <th>ID animal</th>
+                        <th>RUT solicitante</th>
+                        <th>Estado</th>
+                        <th>Acción</th>
                     </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+
+                <tbody>
+                    {% for inscripcion in inscripciones %}
+                        <tr>
+                            <td>{{ inscripcion.id }}</td>
+                            <td>{{ inscripcion.operativoId }}</td>
+                            <td>{{ inscripcion.animalId }}</td>
+                            <td>{{ inscripcion.rutSolicitante }}</td>
+                            <td>{{ inscripcion.estado }}</td>
+
+                            <td>
+                                <form
+                                    method="post"
+                                    action="{% url 'registrar_atencion_web' inscripcion.id %}"
+                                >
+                                    {% csrf_token %}
+
+                                    <label for="microchip-{{ inscripcion.id }}">
+                                        Microchip (solo para chipeo):
+                                    </label>
+
+                                    <br>
+
+                                    <input
+                                        type="text"
+                                        id="microchip-{{ inscripcion.id }}"
+                                        name="microchip"
+                                        maxlength="15"
+                                        pattern="[0-9]{15}"
+                                        placeholder="15 dígitos"
+                                    >
+
+                                    <br><br>
+
+                                    <button type="submit">
+                                        Registrar atención
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
 
     {% else %}
@@ -90,120 +93,221 @@
 
     <hr>
 
+    <!-- HU-04: Cierre de operativos -->
+
+    <h2>Cierre de operativos — HU-04</h2>
+
+    {% if operativos_pendientes %}
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID operativo</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for operativo in operativos_pendientes %}
+                        <tr>
+                            <td>{{ operativo.id }}</td>
+
+                            <td>
+                                <form
+                                    method="post"
+                                    action="{% url 'cerrar_operativo_web' operativo.id %}"
+                                    onsubmit="return confirm('¿Estás seguro de cerrar este operativo? Las inscripciones confirmadas que no hayan sido atendidas pasarán a no asistió.');"
+                                >
+                                    {% csrf_token %}
+
+                                    <button type="submit">
+                                        Cerrar operativo
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    {% else %}
+
+        <p>No hay operativos con inscripciones pendientes de cierre.</p>
+
+    {% endif %}
+
+    <hr>
+
+    <!-- HU-05: Registro de cuidados -->
+
     <h2>Inscripciones atendidas — Registro de cuidados (HU-05)</h2>
 
     {% if inscripciones_atendidas %}
 
         <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>ID inscripción</th>
-                    <th>ID operativo</th>
-                    <th>ID animal</th>
-                    <th>RUT solicitante</th>
-                    <th>Cuidado postoperatorio</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {% for inscripcion in inscripciones_atendidas %}
+            <table>
+                <thead>
                     <tr>
-                        <td>{{ inscripcion.id }}</td>
-                        <td>{{ inscripcion.operativoId }}</td>
-                        <td>{{ inscripcion.animalId }}</td>
-                        <td>{{ inscripcion.rutSolicitante }}</td>
-                        <td>
-                            {% if inscripcion.cuidado %}
-                                <p><strong>Registro inmutable (cerrado)</strong></p>
-                                <p><strong>Indicaciones:</strong> {{ inscripcion.cuidado.indicaciones }}</p>
-                                <p>
-                                    <strong>Medicamentos:</strong>
-                                    {% if inscripcion.cuidado.medicamentos %}
-                                        {{ inscripcion.cuidado.medicamentos|join:", " }}
-                                    {% else %}
-                                        Ninguno
-                                    {% endif %}
-                                </p>
-                                <p><strong>Detalle quirúrgico:</strong> {{ inscripcion.cuidado.detalle_quirurgico }}</p>
-                                <p><strong>Fecha registro:</strong> {{ inscripcion.cuidado.fecha_registro }}</p>
-
-                                <p><strong>Notas complementarias:</strong></p>
-                                {% if inscripcion.cuidado.notas_complementarias %}
-                                    <ul>
-                                        {% for nota in inscripcion.cuidado.notas_complementarias %}
-                                            <li>{{ nota.nota }} ({{ nota.autor_rut }} - {{ nota.fecha }})</li>
-                                        {% endfor %}
-                                    </ul>
-                                {% else %}
-                                    <p>Sin notas complementarias.</p>
-                                {% endif %}
-
-                                <form
-                                    method="post"
-                                    action="{% url 'agregar_nota_cuidado_web' inscripcion.cuidado.id %}"
-                                >
-                                    {% csrf_token %}
-                                    <label for="nota-{{ inscripcion.cuidado.id }}">
-                                        Nueva nota complementaria:
-                                    </label>
-                                    <br>
-                                    <textarea
-                                        id="nota-{{ inscripcion.cuidado.id }}"
-                                        name="nota"
-                                        rows="2"
-                                        cols="35"
-                                        required
-                                    ></textarea>
-                                    <br><br>
-                                    <button type="submit">Agregar nota complementaria</button>
-                                </form>
-                            {% else %}
-                                <form
-                                    method="post"
-                                    action="{% url 'registrar_cuidado_web' inscripcion.id %}"
-                                >
-                                    {% csrf_token %}
-
-                                    <label for="indicaciones-{{ inscripcion.id }}">Indicaciones:</label><br>
-                                    <textarea
-                                        id="indicaciones-{{ inscripcion.id }}"
-                                        name="indicaciones"
-                                        rows="2"
-                                        cols="35"
-                                        required
-                                    ></textarea>
-                                    <br><br>
-
-                                    <label for="medicamentos-{{ inscripcion.id }}">
-                                        Medicamentos (separados por coma):
-                                    </label><br>
-                                    <input
-                                        type="text"
-                                        id="medicamentos-{{ inscripcion.id }}"
-                                        name="medicamentos"
-                                        placeholder="Ej.: Analgésico, Antibiótico"
-                                    >
-                                    <br><br>
-
-                                    <label for="detalle-{{ inscripcion.id }}">Detalle quirúrgico:</label><br>
-                                    <textarea
-                                        id="detalle-{{ inscripcion.id }}"
-                                        name="detalle_quirurgico"
-                                        rows="2"
-                                        cols="35"
-                                        required
-                                    ></textarea>
-                                    <br><br>
-
-                                    <button type="submit">Registrar cuidado</button>
-                                </form>
-                            {% endif %}
-                        </td>
+                        <th>ID inscripción</th>
+                        <th>ID operativo</th>
+                        <th>ID animal</th>
+                        <th>RUT solicitante</th>
+                        <th>Cuidado postoperatorio</th>
                     </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+
+                <tbody>
+                    {% for inscripcion in inscripciones_atendidas %}
+                        <tr>
+                            <td>{{ inscripcion.id }}</td>
+                            <td>{{ inscripcion.operativoId }}</td>
+                            <td>{{ inscripcion.animalId }}</td>
+                            <td>{{ inscripcion.rutSolicitante }}</td>
+
+                            <td>
+                                {% if inscripcion.cuidado %}
+
+                                    <p><strong>Registro inmutable (cerrado)</strong></p>
+
+                                    <p>
+                                        <strong>Indicaciones:</strong>
+                                        {{ inscripcion.cuidado.indicaciones }}
+                                    </p>
+
+                                    <p>
+                                        <strong>Medicamentos:</strong>
+
+                                        {% if inscripcion.cuidado.medicamentos %}
+                                            {{ inscripcion.cuidado.medicamentos|join:", " }}
+                                        {% else %}
+                                            Ninguno
+                                        {% endif %}
+                                    </p>
+
+                                    <p>
+                                        <strong>Detalle quirúrgico:</strong>
+                                        {{ inscripcion.cuidado.detalle_quirurgico }}
+                                    </p>
+
+                                    <p>
+                                        <strong>Fecha registro:</strong>
+                                        {{ inscripcion.cuidado.fecha_registro }}
+                                    </p>
+
+                                    <p><strong>Notas complementarias:</strong></p>
+
+                                    {% if inscripcion.cuidado.notas_complementarias %}
+
+                                        <ul>
+                                            {% for nota in inscripcion.cuidado.notas_complementarias %}
+                                                <li>
+                                                    {{ nota.nota }}
+                                                    ({{ nota.autor_rut }} - {{ nota.fecha }})
+                                                </li>
+                                            {% endfor %}
+                                        </ul>
+
+                                    {% else %}
+
+                                        <p>Sin notas complementarias.</p>
+
+                                    {% endif %}
+
+                                    <form
+                                        method="post"
+                                        action="{% url 'agregar_nota_cuidado_web' inscripcion.cuidado.id %}"
+                                    >
+                                        {% csrf_token %}
+
+                                        <label for="nota-{{ inscripcion.cuidado.id }}">
+                                            Nueva nota complementaria:
+                                        </label>
+
+                                        <br>
+
+                                        <textarea
+                                            id="nota-{{ inscripcion.cuidado.id }}"
+                                            name="nota"
+                                            rows="2"
+                                            cols="35"
+                                            required
+                                        ></textarea>
+
+                                        <br><br>
+
+                                        <button type="submit">
+                                            Agregar nota complementaria
+                                        </button>
+                                    </form>
+
+                                {% else %}
+
+                                    <form
+                                        method="post"
+                                        action="{% url 'registrar_cuidado_web' inscripcion.id %}"
+                                    >
+                                        {% csrf_token %}
+
+                                        <label for="indicaciones-{{ inscripcion.id }}">
+                                            Indicaciones:
+                                        </label>
+
+                                        <br>
+
+                                        <textarea
+                                            id="indicaciones-{{ inscripcion.id }}"
+                                            name="indicaciones"
+                                            rows="2"
+                                            cols="35"
+                                            required
+                                        ></textarea>
+
+                                        <br><br>
+
+                                        <label for="medicamentos-{{ inscripcion.id }}">
+                                            Medicamentos (separados por coma):
+                                        </label>
+
+                                        <br>
+
+                                        <input
+                                            type="text"
+                                            id="medicamentos-{{ inscripcion.id }}"
+                                            name="medicamentos"
+                                            placeholder="Ej.: Analgésico, Antibiótico"
+                                        >
+
+                                        <br><br>
+
+                                        <label for="detalle-{{ inscripcion.id }}">
+                                            Detalle quirúrgico:
+                                        </label>
+
+                                        <br>
+
+                                        <textarea
+                                            id="detalle-{{ inscripcion.id }}"
+                                            name="detalle_quirurgico"
+                                            rows="2"
+                                            cols="35"
+                                            required
+                                        ></textarea>
+
+                                        <br><br>
+
+                                        <button type="submit">
+                                            Registrar cuidado
+                                        </button>
+                                    </form>
+
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
 
     {% else %}
