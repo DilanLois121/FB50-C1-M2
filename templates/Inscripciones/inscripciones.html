@@ -77,12 +77,18 @@
             font-weight: bold;
         }
 
-        input {
+        input,
+        select {
             min-height: 2.5rem;
             padding: 0.5rem;
             border: 1px solid #999;
             border-radius: 2px;
             font: inherit;
+        }
+
+        button:disabled {
+            cursor: wait;
+            opacity: 0.7;
         }
 
         button {
@@ -186,7 +192,12 @@
         </div>
     </header>
 
-    <main id="consultation" class="page-content" data-api-url="{{ api_url }}">
+    <main
+        id="consultation"
+        class="page-content"
+        data-api-url="{{ api_url }}"
+        data-create-url="{{ crear_url }}"
+    >
         <div class="page-heading">
             <div>
                 <h1>Mis inscripciones</h1>
@@ -195,6 +206,50 @@
                 </p>
             </div>
         </div>
+
+        <section class="panel" aria-labelledby="create-title">
+            <h2 id="create-title">Solicitar una inscripción</h2>
+            <p>
+                La solicitud se revisará según los cupos y las condiciones del
+                operativo, el animal y el historial del solicitante.
+            </p>
+            {% if error_operativos %}
+                <p class="error" role="alert">{{ error_operativos }}</p>
+            {% endif %}
+            <p id="create-status" role="status" aria-live="polite"></p>
+            <form id="create-form" class="filter-form">
+                {% csrf_token %}
+                <div class="field">
+                    <label for="operativo-id">Operativo</label>
+                    <select id="operativo-id" name="operativoId" required>
+                        <option value="">Selecciona un operativo</option>
+                        {% for operativo in operativos %}
+                            <option
+                                value="{{ operativo.id }}"
+                                {% if not operativo.disponible %}disabled{% endif %}
+                            >
+                                {{ operativo.tipo|title }} — {{ operativo.fecha|date:"d/m/Y H:i" }}
+                                {% if not operativo.disponible %}(sin cupos o cerrado){% endif %}
+                            </option>
+                        {% empty %}
+                            <option value="" disabled>No hay operativos disponibles</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="new-animal-id">Identificador del animal</label>
+                    <input
+                        id="new-animal-id"
+                        name="animalId"
+                        type="text"
+                        maxlength="128"
+                        autocomplete="off"
+                        required
+                    >
+                </div>
+                <button id="create-button" type="submit">Enviar solicitud</button>
+            </form>
+        </section>
 
         <section class="panel" aria-label="Filtros de consulta">
             <form id="filter-form" class="filter-form">
@@ -257,6 +312,11 @@
         (() => {
             const page = document.getElementById("consultation");
             const apiUrl = page.dataset.apiUrl;
+            const createUrl = page.dataset.createUrl;
+            const createForm = document.getElementById("create-form");
+            const createButton = document.getElementById("create-button");
+            const createStatus = document.getElementById("create-status");
+            const newAnimalInput = document.getElementById("new-animal-id");
             const filterForm = document.getElementById("filter-form");
             const animalInput = document.getElementById("animal-id");
             const clearFilter = document.getElementById("clear-filter");
@@ -364,6 +424,67 @@
                         || "No fue posible consultar las inscripciones. Intenta nuevamente."
                 };
             }
+
+            createForm.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                createButton.disabled = true;
+                createStatus.classList.remove("error");
+                createStatus.textContent = "Enviando solicitud...";
+
+                const csrfToken = createForm.querySelector(
+                    "[name=csrfmiddlewaretoken]"
+                ).value;
+                const formData = new FormData(createForm);
+
+                try {
+                    const response = await fetch(createUrl, {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: {
+                            Accept: "application/json",
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": csrfToken,
+                        },
+                        body: JSON.stringify({
+                            operativoId: formData.get("operativoId"),
+                            animalId: formData.get("animalId").trim(),
+                        }),
+                    });
+                    let payload;
+                    try {
+                        payload = await response.json();
+                    } catch {
+                        payload = null;
+                    }
+
+                    if (!response.ok) {
+                        createStatus.textContent =
+                            payload?.error?.mensaje
+                            || "No fue posible enviar la solicitud.";
+                        createStatus.classList.add("error");
+                        return;
+                    }
+                    if (!payload?.datos?.id) {
+                        createStatus.textContent =
+                            "El servidor devolvió una respuesta inesperada.";
+                        createStatus.classList.add("error");
+                        return;
+                    }
+
+                    createStatus.textContent =
+                        "Solicitud enviada y pendiente de confirmación.";
+                    createForm.reset();
+                    newAnimalInput.value = "";
+                    currentPage = 1;
+                    await loadPage(currentPage);
+                } catch {
+                    createStatus.textContent =
+                        "No fue posible conectar con el servicio. Intenta nuevamente.";
+                    createStatus.classList.add("error");
+                } finally {
+                    createButton.disabled = false;
+                }
+            });
 
             async function loadPage(pageNumber) {
                 loading = true;
