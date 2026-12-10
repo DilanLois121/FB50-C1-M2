@@ -14,7 +14,7 @@
         <button type="submit">Cerrar sesión</button>
     </form>
 
-    <h1>Inscripciones pendientes de confirmación</h1>
+    <h1>Gestión de inscripciones</h1>
 
     {% if messages %}
         {% for message in messages %}
@@ -31,6 +31,8 @@
                     <th>RUT solicitante</th>
                     <th>Operativo</th>
                     <th>Tipo</th>
+                    <th>Sede</th>
+                    <th>Estado</th>
                     <th>Acción</th>
                 </tr>
             </thead>
@@ -42,6 +44,8 @@
                         <td>{{ inscripcion.rut }}</td>
                         <td>{{ inscripcion.operativo_id }}</td>
                         <td>{{ inscripcion.tipo_operativo }}</td>
+                        <td>{{ inscripcion.sede_id }}</td>
+                        <td>{{ inscripcion.estado|title }}</td>
                         <td>
                             <form method="post">
                                 {% csrf_token %}
@@ -50,8 +54,21 @@
                                     name="inscripcion_id"
                                     value="{{ inscripcion.id }}"
                                 >
-                                <button type="submit">
-                                    Confirmar inscripción
+                                {% if inscripcion.estado == "solicitada" %}
+                                    <button
+                                        type="submit"
+                                        name="accion"
+                                        value="confirmada"
+                                    >
+                                        Confirmar
+                                    </button>
+                                {% endif %}
+                                <button
+                                    type="submit"
+                                    name="accion"
+                                    value="cancelada"
+                                >
+                                    Cancelar
                                 </button>
                             </form>
                         </td>
@@ -61,7 +78,7 @@
         </table>
 
     {% else %}
-        <p>No hay inscripciones pendientes de confirmación.</p>
+        <p>No hay solicitudes activas para gestionar.</p>
     {% endif %}
 
     <p>
