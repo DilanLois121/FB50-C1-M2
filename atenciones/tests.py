@@ -17,6 +17,7 @@ from atenciones.cuidados_tests import (
     ApiAgregarNotaCuidadoTests,
     ApiObtenerCuidadoTests,
     ApiRegistrarCuidadoTests,
+    WebCuidadosViewsTests,
 )
 
 
