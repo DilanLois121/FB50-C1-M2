@@ -344,10 +344,13 @@ def crear_inscripcion(
             409
         )
 
-    if perfil != "funcionario" and _cantidad_no_asistencias(rut_solicitante) >= 2:
+    if (
+        perfil != "funcionario"
+        and _cantidad_no_asistencias(rut_solicitante) > 2
+    ):
         raise ErrorInscripciones(
             "BLOQUEO_POR_INASISTENCIAS",
-            "El solicitante registra dos inasistencias en los últimos seis meses.",
+            "El solicitante registra más de dos inasistencias en los últimos seis meses.",
             409
         )
 

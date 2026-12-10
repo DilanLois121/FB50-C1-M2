@@ -43,7 +43,11 @@ class InscripcionWebPageTests(SimpleTestCase):
                     "perfil_usuario": perfil,
                 }
 
-                respuesta = pagina_mis_inscripciones(request)
+                with patch(
+                    "inscripciones.views.listar_operativos",
+                    return_value=(0, []),
+                ):
+                    respuesta = pagina_mis_inscripciones(request)
                 contenido = respuesta.content.decode()
 
                 self.assertEqual(respuesta.status_code, 200)
@@ -901,14 +905,25 @@ class InscripcionServiceTests(SimpleTestCase):
         self.assertEqual(contexto.exception.codigo, "LIMITE_INSCRIPCIONES")
         colecciones["inscripciones"].insert_one.assert_not_called()
 
-    def test_dos_inasistencias_bloquean_a_vecino(self):
+    def test_dos_inasistencias_no_bloquean_a_vecino(self):
+        colecciones, operativo_id = self.preparar_creacion()
+
+        self.crear_con_dependencias(
+            colecciones,
+            operativo_id,
+            no_asistencias=2,
+        )
+
+        colecciones["inscripciones"].insert_one.assert_called_once()
+
+    def test_tres_inasistencias_bloquean_a_vecino(self):
         colecciones, operativo_id = self.preparar_creacion()
 
         with self.assertRaises(ErrorInscripciones) as contexto:
             self.crear_con_dependencias(
                 colecciones,
                 operativo_id,
-                no_asistencias=2,
+                no_asistencias=3,
             )
 
         self.assertEqual(
