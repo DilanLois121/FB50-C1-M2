@@ -1,91 +1,67 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestionar inscripciones</title>
-</head>
-
-<body>
-
-    <form method="post" action="{% url 'cerrar_sesion' %}">
-        {% csrf_token %}
-        <button type="submit">Cerrar sesión</button>
-    </form>
-
-    <h1>Gestión de inscripciones</h1>
-
-    {% if messages %}
-        {% for message in messages %}
-            <p>{{ message }}</p>
-        {% endfor %}
-    {% endif %}
+{% block title %}Gestión de inscripciones{% endblock %}
+{% block content %}
+    <div class="page-heading">
+        <h1>Gestión de inscripciones</h1>
+        <a href="{% url 'crear_operativo' %}">Volver a operativos</a>
+    </div>
 
     {% if inscripciones %}
-
-        <table border="1" cellpadding="8">
-            <thead>
-                <tr>
-                    <th>Animal</th>
-                    <th>RUT solicitante</th>
-                    <th>Operativo</th>
-                    <th>Tipo</th>
-                    <th>Sede</th>
-                    <th>Estado</th>
-                    <th>Acción</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {% for inscripcion in inscripciones %}
+        <div class="table-wrap">
+            <table>
+                <thead>
                     <tr>
-                        <td>{{ inscripcion.animal_id }}</td>
-                        <td>{{ inscripcion.rut }}</td>
-                        <td>{{ inscripcion.operativo_id }}</td>
-                        <td>{{ inscripcion.tipo_operativo }}</td>
-                        <td>{{ inscripcion.sede_id }}</td>
-                        <td>{{ inscripcion.estado|title }}</td>
-                        <td>
-                            <form method="post">
-                                {% csrf_token %}
-                                <input
-                                    type="hidden"
-                                    name="inscripcion_id"
-                                    value="{{ inscripcion.id }}"
-                                >
-                                {% if inscripcion.estado == "solicitada" %}
+                        <th>Animal</th>
+                        <th>RUT solicitante</th>
+                        <th>Operativo</th>
+                        <th>Tipo</th>
+                        <th>Sede</th>
+                        <th>Estado</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inscripcion in inscripciones %}
+                        <tr>
+                            <td>{{ inscripcion.animal_id }}</td>
+                            <td>{{ inscripcion.rut }}</td>
+                            <td>{{ inscripcion.operativo_id }}</td>
+                            <td>{{ inscripcion.tipo_operativo }}</td>
+                            <td>{{ inscripcion.sede_id }}</td>
+                            <td>{{ inscripcion.estado|title }}</td>
+                            <td>
+                                <form method="post">
+                                    {% csrf_token %}
+                                    <input
+                                        type="hidden"
+                                        name="inscripcion_id"
+                                        value="{{ inscripcion.id }}"
+                                    >
+                                    {% if inscripcion.estado == "solicitada" %}
+                                        <button
+                                            type="submit"
+                                            name="accion"
+                                            value="confirmada"
+                                        >
+                                            Confirmar
+                                        </button>
+                                    {% endif %}
                                     <button
                                         type="submit"
                                         name="accion"
-                                        value="confirmada"
+                                        value="cancelada"
                                     >
-                                        Confirmar
+                                        Cancelar
                                     </button>
-                                {% endif %}
-                                <button
-                                    type="submit"
-                                    name="accion"
-                                    value="cancelada"
-                                >
-                                    Cancelar
-                                </button>
-                            </form>
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     {% else %}
         <p>No hay solicitudes activas para gestionar.</p>
     {% endif %}
-
-    <p>
-        <a href="{% url 'crear_operativo' %}">
-            Volver a operativos
-        </a>
-    </p>
-
-</body>
-</html>
+{% endblock %}

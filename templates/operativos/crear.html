@@ -1,55 +1,28 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Crear operativo</title>
-    <style>
-        .errorlist {
-            color: red;
-        }
-    </style>
-    {% if messages %}
-    {% for message in messages %}
-        <p style="color: green;">{{ message }}</p>
-    {% endfor %}
-{% endif %}
-</head>
+{% extends "base.html" %}
 
-<body>
-
-    <form method="post" action="{% url 'cerrar_sesion' %}">
-    {% csrf_token %}
-    <button type="submit">Cerrar sesión</button>
-    </form>
-
-    <p><a href="{% url 'listar_operativos' %}">Ver operativos registrados</a></p>
-
-    <h1>Registrar nuevo operativo</h1>
-    <p>
-        <a href="{% url 'gestionar_inscripciones' %}">
-            Gestionar inscripciones pendientes
-        </a>
-    </p>
-    <p>
-        <a href="{% url 'pagina_cuidados' %}">
-            Consultar cuidados registrados
-        </a>
-    </p>
-
-    <p>Complete los datos para programar un operativo.</p>
+{% block title %}Registrar operativo{% endblock %}
+{% block content %}
+    <div class="page-heading">
+        <div>
+            <h1>Registrar nuevo operativo</h1>
+            <p class="intro">Complete los datos para programarlo.</p>
+        </div>
+        <nav class="actions" aria-label="Navegación">
+            <a href="{% url 'listar_operativos' %}">Ver operativos</a>
+            <a href="{% url 'gestionar_inscripciones' %}">
+                Gestionar inscripciones
+            </a>
+            <a href="{% url 'pagina_cuidados' %}">Cuidados registrados</a>
+        </nav>
+    </div>
 
     {% if error %}
-        <p style="color: red;">{{ error }}</p>
+        <p class="notice" role="alert">{{ error }}</p>
     {% endif %}
 
-    <form method="post">
+    <form class="card" method="post">
         {% csrf_token %}
-
         {{ formulario.as_p }}
-
         <button type="submit">Registrar operativo</button>
     </form>
-
-</body>
-</html>
+{% endblock %}
