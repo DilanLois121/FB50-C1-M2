@@ -74,4 +74,4 @@ Todos los usuarios publicados en el Núcleo (`https://nucleo-tr.onrender.com`) u
 - **Repositorio:** https://github.com/DilanLois121/FB50-C1-M2
 - **SHA del commit mostrado en el video:** `[PENDIENTE:]`
 - **Video demo (máx. 4 min):** `[PENDIENTE:]`
-- **Diapositivas de presentación:** `[PENDIENTE: ]`
+- **Diapositivas de presentación:** https://inacapmailcl-my.sharepoint.com/:p:/g/personal/yamil_nayen_inacapmail_cl/IQAepajA5jEFQ7ug2sC9nNrHAT4B0SRHGBHu5LHZiEDJLeI?e=Dcgv5g
