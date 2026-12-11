@@ -1,57 +1,77 @@
+# Módulo 2: Operativos de Esterilización y Chipeo
 
+Sistema municipal de tenencia responsable de mascotas (TI3043 · ES4). Aplicación web y API REST en Django conectada al Núcleo común, al Módulo 1 simulado y a MongoDB Atlas.
 
-# Sistema de Operativos de Esterilización y Chipeo
+## Stack tecnológico
 
-## Descripción del proyecto
+- **Lenguaje y framework:** Python + Django 5.2.19
+- **Base de datos:** MongoDB Atlas (PyMongo 4.20.1)
+- **Interfaz:** Django Templates + HTML/CSS/JavaScript
+- **Despliegue:** Render + Gunicorn + WhiteNoise
 
-Este proyecto consiste en una aplicación web desarrollada para gestionar operativos de esterilización y chipeo de mascotas. Permite crear operativos, inscribir animales, gestionar solicitudes, registrar atenciones veterinarias y consultar información de los procedimientos realizados.
+## Ejecución local
 
-## Tecnologías utilizadas
+1. Clonar el repositorio y entrar al directorio:
+   ```bash
+   git clone https://github.com/DilanLois121/FB50-C1-M2.git
+   cd FB50-C1-M2
+   ```
+2. Crear y activar un entorno virtual:
+   ```bash
+   python -m venv .venv
+   # Windows PowerShell:
+   .\.venv\Scripts\Activate.ps1
+   # Linux / macOS:
+   source .venv/bin/activate
+   ```
+3. Instalar dependencias:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. Crear el archivo `.env` en la raíz del proyecto (sin subir claves al repositorio):
+   ```env
+   MONGO_URI=<tu_uri_de_mongodb_atlas>
+   MONGO_DB_NAME=tr_operativos
+   NUCLEO_BASE_URL=https://nucleo-tr.onrender.com
+   M1_BASE_URL=https://nucleo-tr.onrender.com
+   DEBUG=True
+   ALLOWED_HOSTS=127.0.0.1,localhost
+   ```
+   *(En producción con `DEBUG=False`, definir además `SECRET_KEY` y agregar el dominio de Render en `ALLOWED_HOSTS`).*
+5. Preparar la base local de sesiones y levantar el servidor:
+   ```bash
+   python manage.py migrate
+   python manage.py runserver
+   ```
+6. Abrir `http://127.0.0.1:8000/login/`.
 
-- Python
-- Django 5.2.19
-- MongoDB Atlas
-- PyMongo
-- HTML
-- Render (despliegue de la aplicación)
+## Usuarios de prueba del Núcleo
 
-## Requisitos
+Todos los usuarios publicados en el Núcleo (`https://nucleo-tr.onrender.com`) usan la clave común `tenencia2026`:
 
-Para ejecutar el proyecto localmente se necesita:
+| Perfil | RUT de prueba | Uso en el módulo |
+|---|---|---|
+| `vecino` | `11111111-1` | Solicitar inscripciones (`HU-02`) y consultar estado propio en `/mis-inscripciones/` (`HU-06`) |
+| `comunitario` | `13333333-9` | Solicitar inscripciones (`HU-02`) y consultar estado propio en `/mis-inscripciones/` (`HU-06`) |
+| `funcionario` | `17777777-3` | Crear/listar/editar operativos (`HU-01`), confirmar/cancelar inscripciones (`HU-03`) y consultar cuidados sin detalle quirúrgico (`HU-05`) |
+| `jefatura` | `19999999-0` | Crear, listar y actualizar operativos (`HU-01`) |
+| `veterinario` | `15555555-6` | Registrar atenciones, microchip, cierre de operativos (`HU-04`) y cuidados postoperatorios (`HU-05`) |
 
-- Python instalado.
-- Git.
-- Acceso a las variables de entorno necesarias para la conexión con los servicios externos.
+## Historias del módulo
 
-## Instalación y ejecución
+| ID | Historia | Responsable | Estado |
+|---|---|---|---|
+| `HU-01` | Como funcionario o jefatura quiero crear, listar y actualizar operativos por sede y cupos para planificar la disponibilidad de atención a la comunidad. | `yamill22` | Funciona |
+| `HU-02` | Como vecino o comunitario quiero solicitar inscripción a un operativo con cupos disponibles para asegurar la atención de mi mascota. | `JJBars23` | Funciona |
+| `HU-03` | Como funcionario quiero confirmar o cancelar las solicitudes de inscripción previas al operativo para mantener el control real de los cupos disponibles. | `JJBars23` | Funciona |
+| `HU-04` | Como veterinario quiero registrar la esterilización y el chipeo el día del operativo y cerrarlo con inasistencias para actualizar el estado y cumplir la normativa. | `GTAPIA14` | Funciona |
+| `HU-05` | Como veterinario quiero registrar las indicaciones de cuidado y control postoperatorio inmutables para proveer un seguimiento médico formal. | `juanssAC` | Funciona |
+| `HU-06` | Como vecino o comunitario quiero consultar el estado de las inscripciones y procedimientos de mis animales mediante un listado paginado y filtrable para verificar su avance oficial. | `DilanLois121` | Funciona |
 
-1. Descargar el repositorio desde GitHub.
-2. Abrir el proyecto en Visual Studio Code.
-3. Instalar las dependencias del proyecto.
-4. Configurar las variables de entorno necesarias para la ejecución.
-5. Preparar la base de datos.
-6. Iniciar el servidor local de Django.
+## Despliegue y entrega 
 
-## Funcionalidades principales
-
-- Consulta paginada de operativos registrados en MongoDB Atlas.
-- Actualización de operativos existentes y sus cupos.
-- Creación y administración de operativos.
-- Inscripción de mascotas en operativos.
-- Gestión de solicitudes de inscripción.
-- Registro de atenciones veterinarias.
-- Registro de indicaciones y cuidados posteriores.
-- Consulta del estado de las inscripciones.
-
-## Despliegue
-
-La aplicación se encuentra desplegada en Render y utiliza MongoDB Atlas para almacenar la información correspondiente.
-
-**Prototipo:** https://fb50-c1-m2.onrender.com/login/
-
-**Repositorio:** https://github.com/DilanLois121/FB50-C1-M2
-
-## Organización del proyecto
-
-El desarrollo se realizó mediante trabajo colaborativo, utilizando GitHub para el control de versiones y Taiga para la gestión y seguimiento de las tareas.
-
+- **Prototipo en línea:** https://fb50-c1-m2.onrender.com/login/
+- **Repositorio:** https://github.com/DilanLois121/FB50-C1-M2
+- **SHA del commit mostrado en el video:** `[PENDIENTE:]`
+- **Video demo (máx. 4 min):** `[PENDIENTE:]`
+- **Diapositivas de presentación:** `[PENDIENTE: ]`
