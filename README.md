@@ -34,10 +34,7 @@ Sistema municipal de tenencia responsable de mascotas (TI3043 · ES4). Aplicaci�
    MONGO_DB_NAME=tr_operativos
    NUCLEO_BASE_URL=https://nucleo-tr.onrender.com
    M1_BASE_URL=https://nucleo-tr.onrender.com
-   DEBUG=True
-   ALLOWED_HOSTS=127.0.0.1,localhost
    ```
-   *(En producción con `DEBUG=False`, definir además `SECRET_KEY` y agregar el dominio de Render en `ALLOWED_HOSTS`).*
 5. Preparar la base local de sesiones y levantar el servidor:
    ```bash
    python manage.py migrate
@@ -72,6 +69,10 @@ Todos los usuarios publicados en el Núcleo (`https://nucleo-tr.onrender.com`) u
 
 - **Prototipo en línea:** https://fb50-c1-m2.onrender.com/login/
 - **Repositorio:** https://github.com/DilanLois121/FB50-C1-M2
-- **SHA del commit mostrado en el video:** `[PENDIENTE:]`
-- **Video demo (máx. 4 min):** `[PENDIENTE:]`
+- **SHA del commit mostrado en el video:** 73afa1f39dbc9cd496211e1219f7cbd22a5fcf1a
+- **Video demo (máx. 4 min):** https://www.youtube.com/watch?v=5Df6ye-ULl8
 - **Diapositivas de presentación:** https://inacapmailcl-my.sharepoint.com/:p:/g/personal/yamil_nayen_inacapmail_cl/IQAepajA5jEFQ7ug2sC9nNrHAT4B0SRHGBHu5LHZiEDJLeI?e=Dcgv5g
+
+## Nota Complementaria
+
+A peticion de las instrucciones de la ES4 no se subieron credenciales como la URI de la bbdd de Mongo Atlas, por lo cual, si se desea probar las funcionalidades del modulo, se debe utilizar la app desplegada en Render
